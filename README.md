@@ -191,6 +191,14 @@ esbuild 是本包的 devDependency（`npm run build` / `prepare` 会调用它）
 - **[cuddly-guacamole](https://github.com/cuddly-guacamole)** — dsh 0.1.2-alpha.4 双版本 Session events 兼容（[PR #11](https://github.com/Phant0Meow/dsh-meow-memory/pull/11)）
 - **[coutogilson](https://github.com/coutogilson)** — 巴西葡语 prompt 语言包（`src/prompts/pt-br/`）与跟随 DSH 语言设置的界面文案层
 
+## 注意
+
+安装后建议先跑一下，检查有没有问题。
+
+这个插件是「许愿式编程」的产物：在 `meow-memory` 的基础上加了一些功能，主要面向「养鱼」——养自己的 AI、给它攒记忆，不是为科研级记忆设计的。代码是一点点叠出来的，不保证严谨，遇到问题欢迎提 issue。
+
+（为什么我觉得有点屎山堆砌……但它确实能用。）
+
 ## 📄 License
 
 MIT —— 见 [LICENSE](LICENSE)。

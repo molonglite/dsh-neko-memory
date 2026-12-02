@@ -193,6 +193,14 @@ Thanks to every contributor who made neko-memory better:
 - **[cuddly-guacamole](https://github.com/cuddly-guacamole)** — dual-version Session events compatibility for dsh 0.1.2-alpha.4 ([PR #11](https://github.com/Phant0Meow/dsh-meow-memory/pull/11))
 - **[coutogilson](https://github.com/coutogilson)** — Brazilian Portuguese prompt pack (`src/prompts/pt-br/`) and the UI copy layer that follows the DSH locale
 
-## 📄 License
+## Notes
+
+Please give it a quick test run after installing and check for problems first.
+
+This plugin is the product of "wish-driven programming": it adds some features on top of `meow-memory` and is mainly aimed at "raising a fish" — growing your own AI companion and its memory — not at research-grade memory. The code was layered over time with no guarantees; issues are welcome.
+
+(Yes, it does sometimes feel like a pile of duct tape.)
+
+## License
 
 MIT — see [LICENSE](LICENSE).
