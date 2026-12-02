@@ -1,0 +1,22 @@
+node_modules/
+.pnpm-store/
+.DS_Store
+Thumbs.db
+*.log
+
+# 本地备份 / 旧产物（lib/index.js 本身要提交，安装时直接可用）
+lib/*.bak.js
+lib/*.bak.js.map
+lib/*.local.js
+
+# 测试打包产物
+tests/local.test.mjs
+tests/tree-path.test.mjs
+# 测试跑的时候从 lib/prompts 同步出来的文案副本
+tests/prompts/
+
+# 本地记忆库（别把别人的记忆库提交进仓库）
+.neko-memory/
+*.db
+*.db-wal
+*.db-shm

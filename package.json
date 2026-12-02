@@ -1,0 +1,63 @@
+{
+  "name": "neko-memory",
+  "version": "0.2.0",
+  "description": "Cross-session project memory for DeepSeek Harness (fork of neko-memory): seven-layer SQLite memory, first-turn snapshot injection, per-message keyword hits, workspace memory trust gate, write-time secret scrubbing, edit-history audit, and idle dream consolidation.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "memory",
+    "agent-memory",
+    "project-memory",
+    "neko"
+  ],
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/index.js.map",
+    "lib/client.js",
+    "lib/prompts/**",
+    "cordis.patch.yml",
+    "docs/**",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "@deepseek-ai/dsh-llm": "*"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepare": "node build.mjs",
+    "test": "node tests/build.mjs && node tests/local.test.mjs"
+  },
+  "engines": {
+    "dsh": ">=0.1.5",
+    "node": ">=22.13"
+  },
+  "license": "MIT",
+  "author": "Phant0Neko and neko-memory contributors",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molonglite/dsh-neko-memory.git"
+  }
+}

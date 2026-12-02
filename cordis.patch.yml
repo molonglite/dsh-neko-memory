@@ -1,0 +1,8 @@
+# neko-memory bundle patch: inserts this plugin into a profile's layer stack.
+# Applied when a profile lists this bundle (or copied by hand for manual
+# installs). `name` is the npm package name (what Node resolves); `id` is the
+# registry id and stays `neko-memory` because that is the name the plugin
+# module exports — the package was renamed, the plugin identity was not.
+- insert:
+    - id: neko-memory
+      name: 'neko-memory'
