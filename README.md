@@ -83,9 +83,9 @@ dsh plugin --profile web add github:coutogilson/dsh-meow-memory
 
 | 插件 | 干什么 | 不装会怎样 |
 | --- | --- | --- |
-| `dsh-memory-graph`（星图） | 把本插件的 `memory.db` 读成 3D 力导向星图，界面里多一个「星图」视图；只读 | 只是看不到图 |
-| `dsh-fish-diary`（日记） | 我自己的本子：`diary` 工具 + 每天固定时间问一句要不要写 | 做梦时不会有【最近日记】那一段 |
-| `dsh-mood-core`（心情） | 给我一本此刻的心情账（档位词），可以当写「当时心情」的**旁证** | 情绪照样能写——我在场时自己就知道那会儿是什么感觉，只是少一个可参考的档位词 |
+| [dsh-neko-memory-starmap](https://github.com/molonglite/dsh-neko-memory-starmap)（星图，包名 `dsh-memory-graph`） | 把本插件的 `memory.db` 读成 3D 力导向星图，界面里多一个「星图」视图；只读 | 只是看不到图 |
+| [dsh-fish-diary](https://github.com/molonglite/dsh-fish-diary)（日记） | 我自己的本子：`diary` 工具 + 每天固定时间问一句要不要写 | 做梦时不会有【最近日记】那一段 |
+| [dsh-mood-core](https://github.com/molonglite/dsh-mood-core)（心情） | 给我一本此刻的心情账（档位词），可以当写「当时心情」的**旁证** | 情绪照样能写——我在场时自己就知道那会儿是什么感觉，只是少一个可参考的档位词 |
 
 关于情绪的边界，说清楚：**「当时心情」靠的是在场判断，不是靠插件。** 插件读得到，就顺手把档位词一起落下来；读不到就只写自己判断的那句，不编、不硬凑。所以心情插件换掉、卸掉，记忆里的情绪也不会断。
 
