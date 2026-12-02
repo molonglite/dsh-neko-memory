@@ -68,6 +68,7 @@ export function readTool(dir: string): ToolDefinition {
       render: (_args, value) => {
         const v = value as { found?: boolean; level?: unknown; title?: unknown; content?: unknown; status?: unknown; project?: unknown; goal?: unknown; path?: unknown; ask?: unknown }
         const hint = '如果你确实需要更多细节，可以直接去聊天记录里搜索相关关键词。'
+        if (typeof v.message === 'string' && v.message) return [{ type: 'text' as const, text: v.message }]
         if (!v.found) return [{ type: 'text' as const, text: `未找到该记忆。${hint}` }]
         const parts = [`[${String(v.level ?? '')}] ${String(v.title ?? '')}（${String(v.status ?? '')}）`]
         if (v.project) parts.push(`项目：${String(v.project)}`)
@@ -101,9 +102,16 @@ export function readTool(dir: string): ToolDefinition {
       if (!id) throw new Error('memory_read: id 不能为空')
       const workspace = workspaceOf(exec)
       if (!workspace) throw new Error('memory_read: 无法确定工作区（会话无 cwd）')
-      const found = getDb(workspace, dir).findById(id)
-      if (!found) return { found: false }
-      const { row } = found
+      const db = getDb(workspace, dir)
+      // 短 id 前缀可能命中多条（同毫秒创建的条目前 8 位相同）：只读路径也不能静默取第一条，
+      // 否则会读错条目。多命中时把候选完整 id 列出来让调用方重读。
+      const matches = db.findByIdAll(id)
+      if (matches.length === 0) return { found: false }
+      if (matches.length > 1) {
+        const list = matches.slice(0, 5).map((m) => `- ${m.row.id}（${m.level}）${(m.row.title || m.row.content).slice(0, 40)}`)
+        return { found: false, ambiguous: true, message: `短 id「${id}」命中 ${matches.length} 条，请用完整 id 再读：\n${list.join('\n')}` }
+      }
+      const { row } = matches[0]
       // 查阅留痕（v0.17.0）：dream 第一轮清单的"查阅过"源（memory_project 全景不标记，第三轮专门复查）。
       markAccessed(workspace, sessionIdOf(exec) ?? 'unknown', [row.id], dir)
       const 用量 = getDb(workspace, dir).usageOf(row.id)
