@@ -9,7 +9,7 @@
 
 Cross-session memory for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH).
 
-> Chinese name: **猫娘记忆** (catgirl memory). The English name and npm package stay `neko-memory`. This plugin is for DeepSeek Harness and is unrelated to the same-named project [`tonyfvc2/neko-memory`](https://github.com/tonyfvc2/neko-memory), which targets Google Antigravity.
+> Chinese name: **猫猫记忆** (catgirl memory). The English name and npm package stay `neko-memory`. This plugin is for DeepSeek Harness and is unrelated to the same-named project [`tonyfvc2/neko-memory`](https://github.com/tonyfvc2/neko-memory), which targets Google Antigravity.
 
 Version **0.2.0** ｜ Changelog: [CHANGELOG.md](CHANGELOG.md) ｜ Supports **dsh 0.1.5**
 
@@ -96,7 +96,7 @@ The plugin never hardcodes a version: it probes host capabilities at runtime, so
 
 ## ⚙️ Configuration
 
-All fields are optional (profile patch or `cordis.patch.yml`). **You don't have to hand-edit files**: the DSH settings page has a dedicated "猫娘记忆" tab for this plugin (peer of General/Models/Plugins) where every option below is editable in place, saved per-field with one-click restore-to-default (restoring means the plugin's built-in factory default, not the patch baseline); reload/restart the neko-memory plugin after saving for changes to take effect.
+All fields are optional (profile patch or `cordis.patch.yml`). **You don't have to hand-edit files**: the DSH settings page has a dedicated "猫猫记忆" tab for this plugin (peer of General/Models/Plugins) where every option below is editable in place, saved per-field with one-click restore-to-default (restoring means the plugin's built-in factory default, not the patch baseline); reload/restart the neko-memory plugin after saving for changes to take effect.
 
 ```yaml
 - id: neko-memory

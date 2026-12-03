@@ -9,7 +9,7 @@
 
 > 本仓库继续以这个分支为基础维护，发布名 **`neko-memory`**（npm 上的 `meow-memory` 属于上游原作者，同名会撞车）。2026-12 起插件代码、配置命名空间、路由、日志前缀与数据目录统一改为 neko 命名；**旧记忆库可直接沿用**：首次打开某个工作区时，会把旧目录（`.dsh-meow/memory.db`，含 `-wal`/`-shm`）自动复制到 `.neko-memory/`，旧全局目录也会复制到 `storages/neko-memory/`——只复制、不删除旧数据，确认无误后可以自行清理旧目录。
 
-> 中文名：**猫娘记忆**（英文名与 npm 包名保持 `neko-memory`）。GitHub 上另有一个同名项目 [`tonyfvc2/neko-memory`](https://github.com/tonyfvc2/neko-memory)（给 Google Antigravity 做的），与本插件无关。
+> 中文名：**猫猫记忆**（英文名与 npm 包名保持 `neko-memory`）。GitHub 上另有一个同名项目 [`tonyfvc2/neko-memory`](https://github.com/tonyfvc2/neko-memory)（给 Google Antigravity 做的），与本插件无关。
 
 当前版本 **0.2.0** ｜ 版本变更见 [CHANGELOG.md](CHANGELOG.md) ｜ 兼容 **dsh 0.1.5 ~ 0.2.2**
 
@@ -100,7 +100,7 @@ dsh plugin --profile web add github:coutogilson/dsh-meow-memory
 
 ## ⚙️ 配置
 
-所有字段均可选（profile patch 或 `cordis.patch.yml`）。**也可以不手编文件**：DSH 设置页里有本插件的「猫娘记忆」标签页（与「通用」「模型」平级），下面这些项全部图形化可改、字段级保存、可单项恢复默认（恢复默认 = 回到插件出厂默认，不受 patch 基线影响）；保存后热重载/重启 neko-memory 插件生效。
+所有字段均可选（profile patch 或 `cordis.patch.yml`）。**也可以不手编文件**：DSH 设置页里有本插件的「猫猫记忆」标签页（与「通用」「模型」平级），下面这些项全部图形化可改、字段级保存、可单项恢复默认（恢复默认 = 回到插件出厂默认，不受 patch 基线影响）；保存后热重载/重启 neko-memory 插件生效。
 
 ```yaml
 - id: neko-memory
