@@ -5,7 +5,6 @@ import { cpSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fillTemplate, getPromptLang, keyedValue } from '../prompt-loader.js'
-import { activeHomeDir } from '../home-dir.js'
 import { registerCreatedWorkspace, trustWorkspace } from '../trust.js'
 
 export type Level = 'soul' | 'user' | 'project' | 'fact' | 'lesson' | 'topic' | 'rules'
@@ -205,16 +204,8 @@ export const SCHEMAS: Record<Level, string> = {
     project TEXT)`, // project 可空：null=全局准则（高 importance 全量注入），非空=项目特定（memory_project 注入）
 }
 
-/** 记忆库路径：workspace 是项目根（cwd），目录名单独传（防双拼）。
- *  跨工作区共享（2026-12-05 主人拍板 A）：默认所有工作区读写同一个库——小镇、网校、
- *  对话的会话里都能翻到同一份记忆。库放全局家 `shared/` 下（工作区之外，别人预置不进来）。
- *  `NEKO_MEMORY_SHARED=0` 关掉，退回按工作区各存一份。 */
-export function isSharedMemory(): boolean {
-  return process.env.NEKO_MEMORY_SHARED !== '0'
-}
-
+/** 记忆库路径：workspace 是项目根（cwd），目录名单独传（防双拼）。 */
 export function memoryDbPath(workspace: string, dir = '.neko-memory'): string {
-  if (isSharedMemory()) return join(activeHomeDir(), 'shared', 'memory.db')
   return join(workspace, dir, 'memory.db')
 }
 
