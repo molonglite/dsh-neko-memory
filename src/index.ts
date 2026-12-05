@@ -905,6 +905,8 @@ let lastPrune = 0
                 // 否则「插件」「记忆」这种词一撞就计数，等于白记。
                 if (中.length >= 2 || (中.length === 1 && 中[0].length >= 3)) {
                   db0.logUsed(条.level as Level, 条.id, event.time ?? Date.now())
+                  // 真被用上才算「被想起」：刷新 last_accessed_at，归档曲线从这会儿重算。
+                  try { db0.bumpHit(条.level as Level, 条.id) } catch { /* 计数失败不影响对话 */ }
                 }
               }
             }

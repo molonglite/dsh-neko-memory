@@ -253,8 +253,9 @@ export function hitQuery(
         score: h.score,
       }
     })
-  // 注入命中也算「被想起」：更新 last_accessed_at，衰减里就会照顾它（2026-12-04）。
-  for (const h of out) db.bumpHit(h.level as Level, h.id)
+  // 注入命中不再直接算「被想起」（2026-12-05 主人指出）：每轮 top-K 都 bump 的话，
+  // 一条老被关键词撞上、却从没用上的琐碎记忆会永远续命、永不归档。
+  // 现在只记账（markPending），等这一轮我的话真撞上它的标题/关键词再 bumpHit（见 index.ts）。
   return out
 }
 
