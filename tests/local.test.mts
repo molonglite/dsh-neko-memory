@@ -536,7 +536,7 @@ ok('英文词条：域名能整串命中（不再被当连接词丢掉）', () =
 ok('原话块：一轮一块，主人话开头、助手话跟上', () => {
   const 行们 = [
     { seq: 1, 谁: '主人', 文: '明天几点出发' },
-    { seq: 2, 谁: '鱼梓', 文: '八点，我定闹钟' },
+    { seq: 2, 谁: '肥鱼', 文: '八点，我定闹钟' },
     { seq: 3, 谁: '主人', 文: '行' },
   ]
   const 块们 = 切段(行们)
@@ -558,8 +558,8 @@ ok('原话块：超长轮次会切块且不漏字', () => {
 ok('原话块：入库幂等，同一区间不重复写', () => {
   const dir = mkdtempSync(join(tmpdir(), 'mm-chunks-'))
   const db = new MemoryDb(join(dir, 'memory.db'))
-  assert.equal(db.addChunk('s1', 1, 2, '主人：明天几点出发\n鱼梓：八点', 1000), true)
-  assert.equal(db.addChunk('s1', 1, 2, '主人：明天几点出发\n鱼梓：八点', 1000), false)
+  assert.equal(db.addChunk('s1', 1, 2, '主人：明天几点出发\n肥鱼：八点', 1000), true)
+  assert.equal(db.addChunk('s1', 1, 2, '主人：明天几点出发\n肥鱼：八点', 1000), false)
   assert.equal(db.addChunk('s1', 3, 4, '主人：别忘了带伞', 2000), true)
   assert.equal(db.lastChunkSeq('s1'), 4)
   assert.equal(db.listChunks({ excludeSession: 's1' }).length, 0)
@@ -569,8 +569,8 @@ ok('原话块：入库幂等，同一区间不重复写', () => {
 ok('原话块：搜块能跨会话翻出原话，且排除本场', () => {
   const dir = mkdtempSync(join(tmpdir(), 'mm-chunks2-'))
   const db = new MemoryDb(join(dir, 'memory.db'))
-  db.addChunk('old', 10, 11, '主人：那个备份只存两三天就好了\n鱼梓：那我改成日留三天', 1000)
-  db.addChunk('now', 20, 21, '主人：备份只存两三天对吧\n鱼梓：嗯已经改了', 2000)
+  db.addChunk('old', 10, 11, '主人：那个备份只存两三天就好了\n肥鱼：那我改成日留三天', 1000)
+  db.addChunk('now', 20, 21, '主人：备份只存两三天对吧\n肥鱼：嗯已经改了', 2000)
   const 旧 = 搜块(db, '备份只存两三天', { k: 2, 排除会话: 'now' })
   assert.equal(旧.length >= 1, true, JSON.stringify(旧))
   assert.equal(旧[0].session, 'old', JSON.stringify(旧))
