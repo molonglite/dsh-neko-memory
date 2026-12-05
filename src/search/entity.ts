@@ -3,7 +3,7 @@
 import { getPromptLang } from '../prompt-loader.js'
 import { 泛词上限, 硬词上限, 先验条目阈值, importance权重步长, 标题命中加成, 上下文权重, 实体权重, 实体数字最短 } from '../tuning.js'
 import { Doc, tokenize } from './tokenize.js'
-import { recencyWeight, RankedHit, SearchOptions, 是虚词, 太常见 } from './score.js'
+import { recencyWeight, 衰减年龄, RankedHit, SearchOptions, 是虚词, 太常见 } from './score.js'
 
 export function 抽实体(text: string): string[] {
   const s = text.normalize('NFKC')
@@ -78,10 +78,12 @@ export function keywordHitScore(query: string, docs: Doc[], opts: SearchOptions 
   const idf = (t: string): number =>
     Math.log(1 + (n - (df.get(t) ?? 0) + 0.5) / ((df.get(t) ?? 0) + 0.5))
 
+  // 词频封顶 2：同一条目里同一词条重复三次以上不再加分——长条目靠「记忆/插件」
+  // 这类词反复出现把分数堆上去，命中质量没变、只是字多（照 dsh-agent-soul 的封顶）。
   const raw: number[] = docs.map((_, di) => {
     let s = 0
     for (const [t, f] of qTf) {
-      if (tf[di].has(t)) s += idf(t) * f
+      if (tf[di].has(t)) s += idf(t) * Math.min(f, 2)
     }
     return s
   })
@@ -146,7 +148,7 @@ export function keywordHitScore(query: string, docs: Doc[], opts: SearchOptions 
     if (直接命中 === 0 && 命中词.length < 2 && entHit[di] === 0) continue
     let w = 1
     if (now !== null && docs[di].importance < 3 && !(raw[di] >= 0.85 * maxRaw)) {
-      w = recencyWeight(now - docs[di].updated_at)
+      w = recencyWeight(衰减年龄(now, docs[di]))
     }
     const impW = 1 + (docs[di].importance - 1) * importance权重步长
     const titleHit = tokenize(docs[di].title ?? '').some((t) => qTf.has(t))

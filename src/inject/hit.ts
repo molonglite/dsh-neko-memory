@@ -152,7 +152,11 @@ export function hitQuery(
       isGlobalScope(r.project) ||
       projectCovers(r.project, currentProject))
     && r.source_session !== sessionId // 本 session 建立的记忆在上下文里，不命中
-    && !seenState.injected.includes(r.id), // 已注入先排除再截断（#67）：先 hitTopK 后过滤，
+    && !seenState.injected.includes(r.id) // 已注入先排除再截断（#67）：先 hitTopK 后过滤，
+    // 遗忘的不进候选（照 dsh-agent-soul 的 forgotten 档）：一年没被碰过、又不重要的，
+    // 平时聊天不会问起它；留着只是给全表扫描加宽——`归档过期` 只管 180 天的
+    // importance≤1，这一道把「老但 importance=2」也挡在自动注入之外。
+    && !(r.importance <= 2 && Date.now() - Math.max(r.updated_at ?? 0, r.last_accessed_at ?? 0) > 365 * 86400000),
   ) // top-K 被旧命中占满时本轮会颗粒无收，注入数恒低于上限
   if (hitRows.length === 0) return []
   const query = userText.slice(0, 500)
@@ -233,7 +237,7 @@ export function hitQuery(
     .sort((a, b) => b.score - a.score)
   // 展示/注入用原文 content（docs 的 content 只是 keywords 匹配面，不能当正文）。
   // 已注入的进入本函数前就排掉了（#67），这里不再二次过滤。
-  return scored
+  const out = scored
     .map((h) => {
       const row = byId.get(h.id)
       return {
@@ -245,6 +249,9 @@ export function hitQuery(
         score: h.score,
       }
     })
+  // 注入命中也算「被想起」：更新 last_accessed_at，衰减里就会照顾它（2026-12-04）。
+  for (const h of out) db.bumpHit(h.level as Level, h.id)
+  return out
 }
 
 // ── 原话补路（2026-11-24 起）────────────────────────────────────────────────
