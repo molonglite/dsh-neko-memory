@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync, existsSync, readdirSync, utimesSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import assert from 'node:assert/strict'
@@ -15,7 +15,8 @@ import {
   trustCommandDefinition,
 } from '../src/trust.js'
 import { MemoryDb, getDb, closeAllDbs } from '../src/db.js'
-import { keywordHitScore, search, 抽实体 } from '../src/bm25.js'
+import { 主库行 } from '../src/store/primary.js'
+import { keywordHitScore, search, 抽实体, 衰减年龄 } from '../src/bm25.js'
 import { buildHitInjection, pushRecent, readLastSay, readLastSayAt, readRecent, setLastSay, 补本场原话 } from '../src/inject.js'
 import { 搜块 } from '../src/chunks.js'
 import { 读日记摘要, 读最近一周 } from '../src/dream.js'
@@ -718,6 +719,25 @@ ok('改名迁移：旧工作区库复制到新目录并登记信任', () => {
   } finally {
     disableWorkspaceTrust()
   }
+})
+
+ok('衰减年龄：最后被命中的时间比最后更新更近时，按命中算', () => {
+  const now = 10_000_000_000_000
+  const d = 86_400_000
+  const 老 = { updated_at: now - 100 * d }
+  assert.equal(衰减年龄(now, 老), 100 * d)
+  const 被用过 = { updated_at: now - 100 * d, last_accessed_at: now - 1 * d }
+  assert.equal(衰减年龄(now, 被用过), 1 * d) // 衰减慢：用得多减得慢
+  const 更新过 = { updated_at: now - 2 * d, last_accessed_at: now - 50 * d }
+  assert.equal(衰减年龄(now, 更新过), 2 * d) // 取更近者，更新过就按更新算
+  assert.equal(衰减年龄(now, { updated_at: now - 3 * d, last_accessed_at: null }), 3 * d)
+})
+
+ok('主库叠加：第一次登记当前工作区，同工作区不重复叠', () => {
+  const home = mkdtempSync(join(tmpdir(), 'neko-primary-'))
+  assert.deepEqual(主库行('ws-a', '.neko-memory', home), []) // 首次 → 登记 ws-a、返回空
+  assert.equal(JSON.parse(readFileSync(join(home, 'primary.json'), 'utf8')).workspace, 'ws-a')
+  assert.deepEqual(主库行('ws-a', '.neko-memory', home), []) // 同库 → 不叠自己
 })
 
 disableWorkspaceTrust()

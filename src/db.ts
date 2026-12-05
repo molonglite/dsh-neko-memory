@@ -3,3 +3,4 @@
 export * from './store/schema.js'
 export * from './store/memory-db.js'
 export * from './store/path.js'
+export * from './store/primary.js'

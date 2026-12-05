@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import type { Doc } from '../bm25.js'
 import { keywordHitScore, search, tokenize, 太常见 } from '../bm25.js'
 import { isGlobalProject, isGlobalScope, memoryDbPath, projectCovers, projectLabel, projectList, relativeTime, PROJECT_SUBCATEGORIES, type Level, type MemoryDb, type MemoryRow, type ProjectSubcategory } from '../db.js'
+import { 主库行 } from '../store/primary.js'
 import { fillTemplate, keyedValue } from '../prompt-loader.js'
 import { 抽行, 找会话文件, 找最近的会话, 检索原文, 渲染原文, 解会话日志 } from '../recall.js'
 import { 搜块 } from '../chunks.js'
@@ -142,6 +143,9 @@ export function hitQuery(
     // project 也进命中面：备份/检索这类「项目里怎么定的」都在 project 层，
     // 只查 fact/lesson/topic 会让「备份只存两三天」这种问句翻不到（2026-11-23 实测）。
     ...db.list('project', { status: 'active' }),
+    // 主库叠加（2026-12-05 方案 2）：小镇/网校这些库里的碎事各写各的，
+    // 但检索时也翻得到主库里的正经记忆；同 workspace 时这里是空数组。
+    ...主库行(workspace, dir),
   ].filter((r) =>
     // ⚠ 2026-11-23 真机实测发现的坑：currentProject 要等这次会话里真调过
     // memory_project 才会被写上，所以开会话头几轮它一定是 null——原来这里要求

@@ -3,12 +3,14 @@
 import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { isAbsolute, resolve } from 'node:path'
 import { statSync } from 'node:fs'
+import { 主库行 } from '../store/primary.js'
 import { findSimilar, looksLikeCorrection, search, tokenize, withLater, type RankedHit } from '../bm25.js'
 import { getDb, getDreamWorkspace, globalProjectMarker, isGlobalProject, normalizePath, projectCovers, projectLabel, projectList, relativeTime, type Level, LEVELS, type MemoryPatch, type MemoryRow, type ProjectSubcategory, PROJECT_SUBCATEGORIES } from '../db.js'
 import { auditMemories, buildTree, renderAudit, renderTree } from '../tree.js'
 import { 找最近的会话, 抽行, 解会话日志, 检索原文, 渲染原文 } from '../recall.js'
 import { fillTemplate, keyedValue } from '../prompt-loader.js'
 import { activeHomeDir, homeDirPresets, resolveHomeDir, switchHomeDir } from '../home-dir.js'
+import { perf } from '../core/logs.js'
 
 /** tools.md 键值取用（prompt 文案外置 v0.19.0）：缺键时 keyedValue throw。 */
 import { buildProjectSectionText, buildProjectBriefText, markProjectQueried, markWritten, readSeen, markAccessed, markSearched, setCurrentProject } from '../inject.js'
@@ -120,6 +122,8 @@ export function searchTool(dir: string): ToolDefinition {
       },
     },
     async execute(args: unknown, exec: ToolRunContext) {
+      // 计时（2026-12-05 主人：「加着，到时候再删了」）：闲时/满载对比用，写 perf.log。
+      const t0 = Date.now()
       refuseOrThrow('read', exec)
       const parsed = args as { query?: unknown; level?: unknown; project?: unknown; status?: unknown; days?: unknown; k?: unknown; content_max?: unknown; explain?: unknown; path?: unknown; chunks?: unknown }
       const explain = parsed.explain === true
@@ -151,15 +155,19 @@ export function searchTool(dir: string): ToolDefinition {
       const levels: Level[] = typeof parsed.level === 'string' && parsed.level.trim()
         ? parsed.level.split(',').map((s) => s.trim()).filter((s): s is Level => (LEVELS as readonly string[]).includes(s))
         : (['fact', 'lesson', 'topic', 'rules'] as Level[])
-      const rows = levels.flatMap((lv) => {
-        // 'all' = 不过滤 → 全量直出（#68：listSearchable 只出 active+todo-stale，
-        // archived 在 db 层就被滤掉，"all" 名不符实）。单一非默认 status → db 层过滤；
-        // 多选 → 全量取出后 filterSearchable 过滤；默认 active（+todo stale）。
-        if (statusList.includes('all')) return db.list(lv)
-        if (statusList.length === 1 && statusList[0] !== 'active') return db.list(lv, { status: statusList[0] as MemoryRow['status'] })
-        if (statusList.length > 1) return db.list(lv)
-        return db.listSearchable(lv)
-      })
+      const rows = [
+        ...levels.flatMap((lv) => {
+          // 'all' = 不过滤 → 全量直出（#68：listSearchable 只出 active+todo-stale，
+          // archived 在 db 层就被滤掉，"all" 名不符实）。单一非默认 status → db 层过滤；
+          // 多选 → 全量取出后 filterSearchable 过滤；默认 active（+todo stale）。
+          if (statusList.includes('all')) return db.list(lv)
+          if (statusList.length === 1 && statusList[0] !== 'active') return db.list(lv, { status: statusList[0] as MemoryRow['status'] })
+          if (statusList.length > 1) return db.list(lv)
+          return db.listSearchable(lv)
+        }),
+        // 主库叠加（2026-12-05 方案 2）：小镇/网校里检索也能翻到主库；同 workspace 时为空。
+        ...主库行(workspace, dir).filter((r) => (levels as string[]).includes(r.level)),
+      ]
       // 查询参数过滤（project/status/days/path）；不再预排除已见/本 session 建立的记忆。
       const filtered = filterSearchable(rows, { project, status, days, path: normalizePath(parsed.path) })
       const byId = new Map(filtered.map((r) => [r.id, r]))
@@ -172,6 +180,7 @@ export function searchTool(dir: string): ToolDefinition {
         importance: r.importance,
         created_at: r.created_at,
         updated_at: r.updated_at,
+        last_accessed_at: r.last_accessed_at ?? null,
       }))
       // 全量排名（分高到低）后分段选取（用户拍板 2026-08-19）：
       //   前 5 条无脑取（不排除任何记忆，含已见/本 session 建立的）；
@@ -203,6 +212,7 @@ export function searchTool(dir: string): ToolDefinition {
       const 原话 = parsed.chunks === false
         ? []
         : 搜块(db, query, { k: 2, 排除会话: sessionId ?? undefined, now: Date.now() })
+      perf(`memory_search ${Date.now() - t0}ms hits=${hits.length} chunks=${原话.length}`)
       return {
         note: '如果冲突，以最新的为准。时间戳较旧的条目可作为事情发展过程的参考。如果你确实需要更多细节，可以直接去聊天记录里搜索相关关键词。',
         chunks: 原话.map((c) => ({
