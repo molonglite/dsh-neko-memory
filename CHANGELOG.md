@@ -10,9 +10,6 @@
 ### 到期归档挪进 dream
 原来只在 `memory_audit` 里顺手跑；现在 `startWindowDream` 每次整理时也会归档过期条目（`fact`/`lesson`、`importance<=1`、最后活动早于 180 天、仍是 active → `stale`），归档条数写进 dream 日志。
 
-### 检索内部优化
-`search.ts` 里分词 / 单字 / 覆盖率 / 实体四路各算一次 `docText`，改成先算一遍复用；`memory_search` 加了 `perf` 计时（hits / chunks 一并记），方便以后看它变慢了多少。
-
 ## 0.2.0 — 2026-12-01
 
 ### 改名与旧数据迁移（2026-12）
