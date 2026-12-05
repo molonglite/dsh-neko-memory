@@ -11,6 +11,7 @@ import { projectTool } from './project.js'
 import { homeTool } from './home.js'
 import { treeTool } from './tree.js'
 import { auditTool } from './audit.js'
+import { primaryTool } from './primary.js'
 import { recallTool } from './recall.js'
 
 export * from './shared.js'
@@ -24,6 +25,7 @@ export * from './project.js'
 export * from './home.js'
 export * from './tree.js'
 export * from './audit.js'
+export * from './primary.js'
 export * from './recall.js'
 
 export function registerMemoryTools(register: (t: ToolDefinition) => void, dir = '.neko-memory'): void {  // 门控判定器经 setMemoryToolGate 注入（apply 期设置；工具工厂签名保持不变）。
@@ -35,6 +37,7 @@ export function registerMemoryTools(register: (t: ToolDefinition) => void, dir =
   register(projectTool(dir))
   register(treeTool(dir))
   register(auditTool(dir))
+  register(primaryTool(dir))
   register(dedupTool(dir))
   register(recallTool())
   register(homeTool())

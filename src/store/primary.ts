@@ -26,6 +26,11 @@ export function 读主库(home: string = activeHomeDir()): 记录 | null {
   return null
 }
 
+/** 手动把某个工作区登记成主库（memory_primary 用）：先到先得登记错了就靠它换回来。 */
+export function 设主库(workspace: string, dir: string, home: string = activeHomeDir()): void {
+  登记(home, workspace, dir)
+}
+
 function 登记(home: string, workspace: string, dir: string): void {
   try {
     mkdirSync(dirname(文件(home)), { recursive: true })

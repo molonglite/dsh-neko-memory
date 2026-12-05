@@ -57,7 +57,7 @@ export function 归档过期(db: MemoryDb, 遗忘线 = 0.3): number {
 export function auditTool(dir: string): ToolDefinition {
   return {
     name: 'memory_audit',
-    description: '记忆分类体检（只读为主）：列出没分类的条目、层和枝明显对不上的、只挂顶层没细分的、关键词太少的；顺手把 importance=1 且 180 天没被想起的 fact/lesson 标成 stale（退出检索候选池，不是删除）。每天早上自动提醒一次，看到清单再逐条 memory_update 修。',
+    description: '记忆分类体检（只读为主）：列出没分类的条目、层和枝明显对不上的、只挂顶层没细分的、关键词太少的；顺手把遗忘权重跌到 0.3 以下的 fact/lesson 标成 stale（退出检索候选池，不是删除；importance>=4 不动）。每天早上自动提醒一次，看到清单再逐条 memory_update 修。',
     parameters: { type: 'object', additionalProperties: false, properties: {} },
     output: {
       schema: {
@@ -90,7 +90,7 @@ export function auditTool(dir: string): ToolDefinition {
         text:
           renderAudit(report) +
           (归档数 > 0
-            ? `\n\n——\n顺手归档了 ${归档数} 条：importance=1、180 天没被注入也没被搜到过的 fact/lesson，已标成 stale。不是删除，要翻回来用 memory_search 传 status:all。`
+            ? `\n\n——\n顺手归档了 ${归档数} 条：遗忘权重跌到 0.3 以下的 fact/lesson（importance>=4 不动）已标成 stale。不是删除，要翻回来用 memory_search 传 status:all。`
             : ''),
       }
     },
