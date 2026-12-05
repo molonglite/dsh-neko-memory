@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fillTemplate, getPromptLang, keyedValue } from '../prompt-loader.js'
 import { registerCreatedWorkspace, trustWorkspace } from '../trust.js'
-import { memoryDbPath } from './schema.js'
+import { memoryDbPath, isSharedMemory } from './schema.js'
 import { MemoryDb } from './memory-db.js'
 
 export const dbCache = new Map<string, MemoryDb>()
@@ -39,12 +39,24 @@ export function getDb(workspace: string, dir = '.neko-memory'): MemoryDb {
   if (!db) {
     const migrated = migrateLegacyWorkspace(workspace, dir)
     const path = memoryDbPath(workspace, dir)
-    // 信任门（#64）：memory.db 不存在 = 即将由本插件创建的空库。当时 .neko-memory 目录
-    // 为空/不存在 → 登记为「本机创建」（受信任）；目录里已有预置文件（PROJECT.md /
-    // sessions/ / memory.db.bak 等）→ 不登记，保持未信任等 /neko-trust。
     const creating = !existsSync(path)
+    // 共享库第一次建：把当前工作区原来的库整体复制过去（只复制、旧的不删），
+    // 这样切到共享模式时这边 1000 多条记忆不用重新录。
+    if (creating && isSharedMemory()) {
+      const legacy = join(workspace, dir, 'memory.db')
+      if (existsSync(legacy)) {
+        mkdirSync(dirname(path), { recursive: true })
+        cpSync(legacy, path)
+      }
+    }
+    // 信任门（#64）：memory.db 不存在 = 即将由本插件创建的空库。当时 .neko-memory
+    // 目录为空/不存在 → 登记为「本机创建」（受信任）；目录里已有预置文件（PROJECT.md /
+    // sessions/ / memory.db.bak 等）→ 不登记，保持未信任等 /neko-trust。
     db = new MemoryDb(path)
-    if (creating) registerCreatedWorkspace(workspace, dir)
+    // 共享库（跨工作区）在全局家 shared/ 下，工作区里预置的 .neko-memory 影响不到它，
+    // 所以直接登记信任；不共享时照旧走「空目录才登记」的判定。
+    if (isSharedMemory()) trustWorkspace(workspace, 'created-empty')
+    else if (creating) registerCreatedWorkspace(workspace, dir)
     else if (migrated) trustWorkspace(workspace, 'legacy-migrated')
     dbCache.set(key, db)
   }
