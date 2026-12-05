@@ -21,6 +21,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } fr
 import { basename, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
+import { 脚印行 } from './core/footprint.js'
+
 export interface BackupConfig {
   /** 备份根目录；不填就是 `<homeDir>/backups` */
   dir?: string
@@ -154,6 +156,7 @@ export function runBackups(opts: {
   config?: BackupConfig
   now?: number
 }): BackupReport {
+  脚印行('start backup.run')
   const now = opts.now ?? Date.now()
   const cfg = opts.config ?? readBackupConfig(opts.homeDir)
   const root = cfg.dir || join(opts.homeDir, 'backups')
@@ -197,5 +200,6 @@ export function runBackups(opts: {
       report.failed.push({ db: dbPath, error: String((error as Error)?.message ?? error) })
     }
   }
+  脚印行('end   backup.run')
   return report
 }

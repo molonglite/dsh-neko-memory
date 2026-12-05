@@ -37,6 +37,7 @@ import { 入库日志 } from '../chunks.js'
 import { 找会话文件 } from '../recall.js'
 import { auditMemories } from '../tree.js'
 import { migrateLegacy } from '../migrate.js'
+import { 脚印行 } from './footprint.js'
 import { buildReflectMessage, consecutiveToolSteps, PLUGIN_SOURCE, REFLECT_MARKER, scanTurn } from '../reflect.js'
 import { isNekoSource } from '../source.js'
 import { registerMemoryTools, setMemoryToolGate } from '../tools.js'
@@ -64,6 +65,7 @@ export const windowIndex = new Map<string, string>()
  *  事件、文件里没有）也能恢复，不会从 dream 检查中失联。indexFile 缺省动态取当前
  *  全局目录——热切换目录后重调本函数即可把新目录的账本 merge 进内存。 */
 export function loadWindowIndex(dir = '.neko-memory', indexFile = join(activeHomeDir(), 'window-index.json')): void {
+  脚印行('start window-index.load')
   const workspaces = new Set<string>()
   try {
     const merged = JSON.parse(readFileSync(indexFile, 'utf8')) as Record<string, unknown>
@@ -89,6 +91,7 @@ export function loadWindowIndex(dir = '.neko-memory', indexFile = join(activeHom
       /* 该 workspace 库不可用：跳过 */
     }
   }
+  脚印行('end   window-index.load')
 }
 
 /** 窗口索引落盘（读-合并-写，低频事件驱动；失败不阻塞）。 */

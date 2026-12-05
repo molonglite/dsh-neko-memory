@@ -3,7 +3,7 @@
 import { getPromptLang } from '../prompt-loader.js'
 import { 泛词上限, 硬词上限, 先验条目阈值, importance权重步长, 标题命中加成, 上下文权重, 实体权重, 实体数字最短 } from '../tuning.js'
 import { Doc, tokenize, docText } from './tokenize.js'
-import { 差几天, recencyWeight, RankedHit, SearchOptions, bm25Raw, unigrams, 是虚词 } from './score.js'
+import { 差几天, recencyWeight, 衰减年龄, RankedHit, SearchOptions, bm25Raw, unigrams, 是虚词 } from './score.js'
 import { 抽实体, keywordHitScore } from './entity.js'
 
 export function search(query: string, docs: Doc[], opts: SearchOptions = {}): RankedHit[] {
@@ -18,7 +18,10 @@ export function search(query: string, docs: Doc[], opts: SearchOptions = {}): Ra
   if (q.length === 0) q.push(...全部q)
 
   const n = docs.length
-  let docToks = docs.map((d) => tokenize(docText(d)))
+  // 每轮的候选文档文本只拼一次：下面 tokenize/unigrams/实体四路都要用，
+  // 原来每路各调一次 docText（889 条就是 3000 多次数组 join）。
+  const texts = docs.map(docText)
+  let docToks = texts.map((t) => tokenize(t))
   let raw = bm25Raw(q, docToks, n)
 
   // 兜底：bigram 全无交集时（「住几楼」对「住四楼」：住几/几楼 都碰不上）改按
@@ -28,7 +31,7 @@ export function search(query: string, docs: Doc[], opts: SearchOptions = {}): Ra
   {
     const q2 = unigrams(query)
     if (q2.length > 0) {
-      const toks2 = docs.map((d) => unigrams(docText(d)))
+      const toks2 = texts.map((t) => unigrams(t))
       const raw2 = bm25Raw(q2, toks2, n)
       if (Math.max(...raw) === 0) {
         if (Math.max(...raw2) > 0) {
@@ -48,7 +51,7 @@ export function search(query: string, docs: Doc[], opts: SearchOptions = {}): Ra
   {
     const cu = unigrams(query)
     if (cu.length > 0) {
-      const 文档字 = docs.map((d) => new Set(unigrams(docText(d))))
+      const 文档字 = texts.map((t) => new Set(unigrams(t)))
       for (let i = 0; i < raw.length; i++) {
         if (raw[i] <= 0) continue
         let 中 = 0
@@ -66,7 +69,7 @@ export function search(query: string, docs: Doc[], opts: SearchOptions = {}): Ra
       const base = Math.max(...raw) || 3
       const wEnt = opts.entityWeight ?? 实体权重
       for (let i = 0; i < raw.length; i++) {
-        const txt = docText(docs[i]).normalize('NFKC').toLowerCase()
+        const txt = texts[i].normalize('NFKC').toLowerCase()
         let hit = 0
         for (const e of qEnts) if (txt.includes(e)) hit++
         if (hit > 0) raw[i] += wEnt * (hit / qEnts.length) * base
@@ -79,7 +82,7 @@ export function search(query: string, docs: Doc[], opts: SearchOptions = {}): Ra
     if (raw[di] <= 0) continue
     let w = 1
     if (now !== null && docs[di].importance < 3 && !(raw[di] >= 0.85 * maxRaw)) {
-      w = recencyWeight(now - docs[di].updated_at) // 艾宾浩斯按记忆时间戳（最后更新时间）
+      w = recencyWeight(衰减年龄(now, docs[di])) // 艾宾浩斯：更新与最后被命中取更近者
     }
     hits.push({
       id: docs[di].id,

@@ -26,6 +26,12 @@ export function recencyWeight(ageMs: number): number {
   return 0.82
 }
 
+/** 衰减用的年龄：从「最后更新」和「最后被检索/注入」里取更近的那个——
+ *  被想起过的条目衰减更慢（2026-12-04 接回 11-21 的做法）。 */
+export function 衰减年龄(now: number, d: { updated_at: number; last_accessed_at?: number | null }): number {
+  return now - Math.max(d.updated_at, d.last_accessed_at ?? 0)
+}
+
 export interface RankedHit {
   id: string
   level: string

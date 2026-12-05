@@ -38,6 +38,7 @@ export function toDocs(rows: MemoryRow[]): Doc[] {
     importance: r.importance,
     created_at: r.created_at,
     updated_at: r.updated_at,
+    last_accessed_at: r.last_accessed_at ?? null,
   }))
 }
 

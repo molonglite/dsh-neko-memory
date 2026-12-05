@@ -11,6 +11,7 @@ import { decompressAllFrames } from '../migrate-v0.js'
 import { fillTemplate, keyedValue, resolveSlotText } from '../prompt-loader.js'
 import { readSeen, readWritten } from '../inject.js'
 import { workspaceOf } from '../tools.js'
+import { 归档过期 } from '../tools/audit.js'
 import { DEFAULT_RULES_REVIEW_DAYS } from '../defaults.js'
 import { PLUGIN_SOURCE } from '../source.js'
 import { shortSessionId, dreamLog, collectDreamRounds, buildDreamMessage } from './messages.js'
@@ -167,6 +168,14 @@ export function startWindowDream(ctx: Context, agent: { session?: { header?: { i
   const sessionId = agent.session?.header?.id
   if (!sessionId) return false
   const db = getDb(workspace, dir)
+  // 到期归档挪到 dream（主人 2026-12-05：「改成每次 dream 检查一次」）：一天最多三次，
+  // 比每轮扫省，也不必我手动体检。失败不影响整理。
+  try {
+    const n = 归档过期(db)
+    if (n > 0) dreamLog(workspace, dir, `archive-stale n=${n}`)
+  } catch {
+    // 归档失败不挡 dream 主线
+  }
   const rounds = collectDreamRounds(db, sessionId, workspace, dir, rulesReviewDays)
   if (rounds.length === 0) {
     // 无本窗口记忆（建立的 ∪ 提取过的都无）：也推进 last_dream_time（= 本窗口无可整理），避免 need=true 恒成立、每轮空扫到 24h

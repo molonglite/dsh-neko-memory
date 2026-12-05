@@ -15,6 +15,8 @@ export interface Doc {
   created_at: number
   /** 记忆时间戳 = 最后更新时间（艾宾浩斯按它算年龄）。 */
   updated_at: number
+  /** 最后一次被检索/注入命中的时间；与 updated_at 取更近者算年龄（用得多减得慢）。 */
+  last_accessed_at?: number | null
   /** 事件到期日（写入时从「后天/月底前/N 天后」算出的绝对日期）；null/undefined=没有到期说法。 */
   due_at?: number | null
   /** 问句形态：这条记忆「人会怎么问」。2026-11-23 加——用户提问多用疑问句的词，
