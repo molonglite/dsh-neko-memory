@@ -39,7 +39,16 @@ function 登记(home: string, workspace: string, dir: string): void {
 export function 主库行(workspace: string, dir: string, home: string = activeHomeDir()): MemoryRow[] {
   const p = 读主库(home)
   if (!p) {
-    登记(home, workspace, dir)
+    // 只有当前库里真有东西才配当主库：测试和临时工作区的空库不该抢这个位置
+    // （2026-12-05 首次上线就被 tests 的 tmp 工作区抢走过一次）。
+    try {
+      const 本库 = getDb(workspace, dir)
+      if (本库.list('fact', { status: 'active' }).length > 0 || 本库.list('lesson', { status: 'active' }).length > 0) {
+        登记(home, workspace, dir)
+      }
+    } catch {
+      // 读不动就当没资格，下次再说
+    }
     return []
   }
   if (p.workspace === workspace) return []

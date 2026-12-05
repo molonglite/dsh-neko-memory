@@ -733,11 +733,10 @@ ok('衰减年龄：最后被命中的时间比最后更新更近时，按命中�
   assert.equal(衰减年龄(now, { updated_at: now - 3 * d, last_accessed_at: null }), 3 * d)
 })
 
-ok('主库叠加：第一次登记当前工作区，同工作区不重复叠', () => {
+ok('主库叠加：空库不抢主库位置（tests 的临时工作区不该登记）', () => {
   const home = mkdtempSync(join(tmpdir(), 'neko-primary-'))
-  assert.deepEqual(主库行('ws-a', '.neko-memory', home), []) // 首次 → 登记 ws-a、返回空
-  assert.equal(JSON.parse(readFileSync(join(home, 'primary.json'), 'utf8')).workspace, 'ws-a')
-  assert.deepEqual(主库行('ws-a', '.neko-memory', home), []) // 同库 → 不叠自己
+  assert.deepEqual(主库行('ws-empty', '.neko-memory', home), [])
+  assert.equal(existsSync(join(home, 'primary.json')), false)
 })
 
 disableWorkspaceTrust()
