@@ -32,6 +32,15 @@ export function 衰减年龄(now: number, d: { updated_at: number; last_accessed
   return now - Math.max(d.updated_at, d.last_accessed_at ?? 0)
 }
 
+/** 真衰减曲线：只给「到期归档」用，不参与检索打分（检索那边 2026-11-24 起是平坦的
+ *  recencyWeight，为了召回没有真衰减）。半衰期 42 / 67 / 107 天（importance 1/2/3），
+ *  权重 A =(1 + 天/(半衰期/3))^-0.5：被想起过就从新起点算（衰减年龄已取 max）。 */
+export function 遗忘权重(年龄: number, importance = 1): number {
+  const days = 年龄 / 86_400_000
+  const half = 42 * Math.pow(1.6, Math.max(1, importance) - 1)
+  return Math.pow(1 + days / (half / 3), -0.5)
+}
+
 export interface RankedHit {
   id: string
   level: string

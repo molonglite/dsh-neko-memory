@@ -18,15 +18,18 @@ import { 核对引号 } from '../quotes.js'
 import { 抽到期日 } from '../timeparse.js'
 import { 搜块 } from '../chunks.js'
 import { T, L, refuseOrThrow, describeArg, normalizeKeywords, coerceNumber, coerceBoolean, filterSearchable, workspaceOf, sessionIdOf, extractKeywords, similarity, DEDUP_THRESHOLD } from './shared.js'
+import { 衰减年龄, 遗忘权重 } from '../search/score.js'
 
 /**
- * 到期归档（2026-12-05 主人拍板）：importance=1 的 fact/lesson，180 天没被注入过也没被搜到过
- * → 标 stale。为什么：遗忘曲线只扣分不搬走，候选池会一直涨，每轮检索都得多翻一遍。
+ * 到期归档（2026-12-05 主人拍板「按衰减到最低才归档」）：fact/lesson 的遗忘权重
+ *  低于阈值（默认 0.3）→ 标 stale。权重用真曲线 `遗忘权重`（半衰期 42/67/107 天，
+ *  按 importance 伸缩），年龄取「最后更新」与「最后被想起」里更近的那个——被想起过就
+ *  重新衰老。importance>=4 的红线条目不自动归档。
  * 为什么是 stale 而不是删：stale 只是退出候选池，memory_search 传 status:all 还能翻回来。
- * ponytail: 阈值写死 180 天/importance=1，等候选池真到几千条再考虑按 level 分档。
+ * ponytail: 阈值写死 0.3，等候选池真到几千条再考虑按 level 分档。
  */
-export function 归档过期(db: MemoryDb, 天 = 180): number {
-  const 线 = Date.now() - 天 * 86400000
+export function 归档过期(db: MemoryDb, 遗忘线 = 0.3): number {
+  const now = Date.now()
   let n = 0
   for (const level of ['fact', 'lesson'] as const) {
     let rows: MemoryRow[] = []
@@ -36,9 +39,11 @@ export function 归档过期(db: MemoryDb, 天 = 180): number {
       continue
     }
     for (const r of rows) {
-      if ((r.importance ?? 1) > 1) continue
-      const 最近 = Math.max(r.updated_at ?? 0, r.last_accessed_at ?? 0)
-      if (最近 === 0 || 最近 >= 线) continue
+      const imp = r.importance ?? 1
+      if (imp >= 4) continue
+      const age = 衰减年龄(now, r)
+      if (age <= 0) continue
+      if (遗忘权重(age, imp) >= 遗忘线) continue
       try {
         if (db.update(level, r.id, { status: 'stale' })) n++
       } catch {

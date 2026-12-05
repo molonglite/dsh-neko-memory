@@ -16,7 +16,7 @@ import {
 } from '../src/trust.js'
 import { MemoryDb, getDb, closeAllDbs } from '../src/db.js'
 import { 主库行 } from '../src/store/primary.js'
-import { keywordHitScore, search, 抽实体, 衰减年龄 } from '../src/bm25.js'
+import { keywordHitScore, search, 抽实体, 衰减年龄, 遗忘权重 } from '../src/bm25.js'
 import { buildHitInjection, pushRecent, readLastSay, readLastSayAt, readRecent, setLastSay, 补本场原话 } from '../src/inject.js'
 import { 搜块 } from '../src/chunks.js'
 import { 读日记摘要, 读最近一周 } from '../src/dream.js'
@@ -731,6 +731,18 @@ ok('衰减年龄：最后被命中的时间比最后更新更近时，按命中�
   const 更新过 = { updated_at: now - 2 * d, last_accessed_at: now - 50 * d }
   assert.equal(衰减年龄(now, 更新过), 2 * d) // 取更近者，更新过就按更新算
   assert.equal(衰减年龄(now, { updated_at: now - 3 * d, last_accessed_at: null }), 3 * d)
+})
+
+ok('遗忘权重：半衰期按重要度伸缩，到阈值才会归档', () => {
+  const d = 86_400_000
+  // imp1 半衰期 42 天：42 天正好掉一半
+  assert.ok(Math.abs(遗忘权重(42 * d, 1) - 0.5) < 0.01)
+  // 同一天数，重要的掉得慢
+  assert.ok(遗忘权重(42 * d, 2) > 遗忘权重(42 * d, 1))
+  // 一年没人动、又不重要 → 低于 0.3，够格归档
+  assert.ok(遗忘权重(365 * d, 1) < 0.3)
+  // 刚被想起过的（年龄小）不会被归档
+  assert.ok(遗忘权重(7 * d, 1) > 0.3)
 })
 
 ok('主库叠加：空库不抢主库位置（tests 的临时工作区不该登记）', () => {
