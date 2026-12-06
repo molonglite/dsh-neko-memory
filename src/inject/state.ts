@@ -1,6 +1,6 @@
 /** neko-memory - inject/state (split 2026-12). */
 
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Doc } from '../bm25.js'
 import { keywordHitScore, search, tokenize, 太常见 } from '../bm25.js'
@@ -118,11 +118,14 @@ export function readSeenFile(workspace: string, sessionId: string, dir: string):
   }
 }
 
-/** 统一写 sessions/<id>.json（全部字段一次写全——新增字段只改这里，防散落漏写）。 */
+/** 统一写 sessions/<id>.json（全部字段一次写全——新增字段只改这里，防散落漏写）。
+ *  原子写：tmp+rename（与 trust.ts 同款）。进程在写盘中途被杀时，下一轮读到的仍是
+ *  上一个完整版本，不会读到半个 JSON 后静默回退成空状态（那会让整轮记忆重复注入）。 */
 export function writeSeenFile(workspace: string, sessionId: string, seen: SessionSeen, dir: string): void {
   const file = sessionsFile(workspace, sessionId, dir)
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, JSON.stringify({
+  const tmp = `${file}.${process.pid}.tmp`
+  writeFileSync(tmp, JSON.stringify({
     injected: seen.injected,
     searched: seen.searched,
     accessed: seen.accessed,
@@ -135,6 +138,7 @@ export function writeSeenFile(workspace: string, sessionId: string, seen: Sessio
     lastSayAt: seen.lastSayAt ?? null,
     pending: seen.pending ?? [],
   }), 'utf8')
+  renameSync(tmp, file)
 }
 
 /** 读本会话已注入 id 列表（文件不存在返回空数组）。 */

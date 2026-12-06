@@ -15,7 +15,6 @@ import {
   trustCommandDefinition,
 } from '../src/trust.js'
 import { MemoryDb, getDb, closeAllDbs } from '../src/db.js'
-import { activeHomeDir, setActiveHomeDir } from '../src/home-dir.js'
 import { 主库行 } from '../src/store/primary.js'
 import { keywordHitScore, search, 抽实体, 衰减年龄, 遗忘权重 } from '../src/bm25.js'
 import { buildHitInjection, pushRecent, readLastSay, readLastSayAt, readRecent, setLastSay, 补本场原话 } from '../src/inject.js'
@@ -26,6 +25,7 @@ import { scrubSecrets, scrubSummary } from '../src/scrub.js'
 import { 抽到期日 } from '../src/timeparse.js'
 import { runBackups, workspaceSlug, 验快照 } from '../src/backup.js'
 import { sweepHomeLogs } from '../src/index.js'
+import { activeHomeDir, setActiveHomeDir } from '../src/home-dir.js'
 import { 切段, 搜块 } from '../src/chunks.js'
 import { auditMemories, renderAudit } from '../src/tree.js'
 import { 抽引号, 谁说过, 核对引号 } from '../src/quotes.js'
@@ -254,9 +254,10 @@ ok('lastSay：只回一个「嗯」也能按我上一句捞到记忆', () => {
   const ws = mkdtempSync(join(tmpdir(), 'neko-lastsay-hit-'))
   const sid = 'session-test'
   const db = new MemoryDb(join(ws, 'memory.db'))
-  // 全局家指到空的临时目录：否则会叠上本机真实主库的条目，把这两条挤掉（主库叠加是 1.0.0 的行为）
-  const oldHome = activeHomeDir()
-  setActiveHomeDir(mkdtempSync(join(tmpdir(), 'neko-lastsay-home-')))
+  // 主库叠加（1.0.0）会把真实主库的 active 条目叠进候选，测试必须有自己的空 home，
+  // 否则本机主库一登记，这条就永远捞到别人的记忆。
+  const 旧家 = activeHomeDir()
+  setActiveHomeDir(mkdtempSync(join(tmpdir(), 'neko-home-')))
   try {
     db.insert({ level: 'fact', content: '桌面输入框用 ctrl alt space 弹出来', keywords: ['桌面输入框', '热键', '弹出'], project: '全局', importance: 2, updated_at: Date.now() })
     db.insert({ level: 'fact', content: '稻米油和小米粥', keywords: ['稻米油', '小米粥'], project: '全局', importance: 1, updated_at: Date.now() })
@@ -266,8 +267,8 @@ ok('lastSay：只回一个「嗯」也能按我上一句捞到记忆', () => {
     assert.ok(got !== null, '应该按我上一句捞到输入框那条')
     assert.ok(got!.text.includes('ctrl alt space'), got!.text.slice(0, 200))
   } finally {
-    setActiveHomeDir(oldHome)
     db.close()
+    setActiveHomeDir(旧家)
   }
 })
 

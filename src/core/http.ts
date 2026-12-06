@@ -74,6 +74,9 @@ export function readJsonBody(req: unknown, maxBytes = 65_536): Promise<unknown> 
       const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
       size += buf.length
       if (size > maxBytes) {
+        // 超限直接掐断连接：光 reject 的话请求流还在继续灌数据（慢速大包能一直占着
+        // socket）。destroy 后由 error/close 兜底，caller 只会拿到这一个 reject。
+        ;(req as { destroy?: () => void }).destroy?.()
         reject(new Error('request body too large'))
         return
       }
