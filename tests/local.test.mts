@@ -43,6 +43,18 @@ const ok = (name, fn) => {
 }
 
 const home = mkdtempSync(join(tmpdir(), 'mmhome-'))
+// 整个测试进程把「家」挪到临时目录：homeDirFor() 对每个临时工作区都不再解析到
+// C:\Users\molong\.neko-memory，主库叠加 / 备份 / window-index 一律碰不到真实数据。
+// 退出时恢复，免得万一在宿主里被 require 时留下副作用。
+const 原家 = activeHomeDir()
+setActiveHomeDir(home)
+process.on('exit', () => {
+  try {
+    if (原家) setActiveHomeDir(原家)
+  } catch {
+    /* 退出阶段尽力而为 */
+  }
+})
 console.log('信任门')
 ok('门未启用时 fail-open（未信任=false）', () => {
   assert.equal(isUntrustedMemoryWorkspace('C:/x'), false)

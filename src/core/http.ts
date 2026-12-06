@@ -70,12 +70,17 @@ export function readJsonBody(req: unknown, maxBytes = 65_536): Promise<unknown> 
     const r = req as { on?: (ev: string, cb: (chunk?: unknown) => void) => void }
     const chunks: Buffer[] = []
     let size = 0
+    // destroy 之后 error/close 还会回调，用一个标志把后续回调全挡掉：谁先谁算数，
+    // 免得同一个请求被 reject 两次或 end 之后再 resolve。
+    let settled = false
     r.on?.('data', (chunk: Buffer | string) => {
+      if (settled) return
       const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
       size += buf.length
       if (size > maxBytes) {
         // 超限直接掐断连接：光 reject 的话请求流还在继续灌数据（慢速大包能一直占着
         // socket）。destroy 后由 error/close 兜底，caller 只会拿到这一个 reject。
+        settled = true
         ;(req as { destroy?: () => void }).destroy?.()
         reject(new Error('request body too large'))
         return
@@ -83,6 +88,8 @@ export function readJsonBody(req: unknown, maxBytes = 65_536): Promise<unknown> 
       chunks.push(buf)
     })
     r.on?.('end', () => {
+      if (settled) return
+      settled = true
       if (chunks.length === 0) {
         resolve({})
         return
@@ -93,7 +100,11 @@ export function readJsonBody(req: unknown, maxBytes = 65_536): Promise<unknown> 
         reject(e instanceof Error ? e : new Error(String(e)))
       }
     })
-    r.on?.('error', (e: unknown) => reject(e instanceof Error ? e : new Error(String(e))))
+    r.on?.('error', (e: unknown) => {
+      if (settled) return
+      settled = true
+      reject(e instanceof Error ? e : new Error(String(e)))
+    })
   })
 }
 
