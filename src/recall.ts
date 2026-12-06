@@ -74,11 +74,10 @@ export function 找最近的会话(): string | null {
   return 最好?.文件 ?? null
 }
 
-/** 把多帧 zstd 日志拼成完整文本。 */
-export function 解会话日志(文件: string): string {
-  const 原始 = readFileSync(文件)
+/** 逐帧解压：从 起点 开始扫，返回解出的文本片段和「最后一个完整帧的结尾字节」。 */
+function 扫帧(原始: Buffer, 起点: number): { 片段: string[]; 位置: number } {
   const 片段: string[] = []
-  let 位置 = 0
+  let 位置 = 起点
   while (位置 < 原始.length) {
     const 这帧 = 原始.indexOf(帧头, 位置)
     if (这帧 < 0) break
@@ -108,7 +107,39 @@ export function 解会话日志(文件: string): string {
     }
     if (!成功) 位置 = 这帧 + 4
   }
-  return 片段.join('')
+  return { 片段, 位置 }
+}
+
+// 增量缓存：会话日志是「只追加」的多帧文件，而 pre-step 每一轮都会来问一遍。
+// 全量解一次是 400ms 量级（本机 15MB / 1 万帧实测 426ms），每轮重来等于把
+// 最贵的活钉在热路径上。这里只记一个文件（最近问的那个），只解新增的帧。
+// 文件变小（被重写/压缩）或者位置对不上就整份重来。
+let 日志缓存: { 文件: string; 大小: number; 位置: number; 文本: string } | null = null
+
+/** 把多帧 zstd 日志拼成完整文本（增量：只解新增帧）。 */
+export function 解会话日志(文件: string): string {
+  let 大小: number
+  try {
+    大小 = statSync(文件).size
+  } catch {
+    return ''
+  }
+  if (日志缓存 && 日志缓存.文件 === 文件 && 大小 >= 日志缓存.大小 && 日志缓存.位置 <= 大小) {
+    if (大小 === 日志缓存.大小) return 日志缓存.文本
+    const 原始 = readFileSync(文件)
+    const { 片段, 位置 } = 扫帧(原始, 日志缓存.位置)
+    if (片段.length > 0) {
+      日志缓存.文本 += 片段.join('')
+      日志缓存.位置 = 位置
+      日志缓存.大小 = 原始.length
+    }
+    return 日志缓存.文本
+  }
+  const 原始 = readFileSync(文件)
+  const { 片段, 位置 } = 扫帧(原始, 0)
+  const 文本 = 片段.join('')
+  日志缓存 = { 文件, 大小: 原始.length, 位置, 文本 }
+  return 文本
 }
 
 type 行 = { seq?: number; type?: string; data?: any; time?: number }

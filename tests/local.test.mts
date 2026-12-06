@@ -29,6 +29,8 @@ import { activeHomeDir, setActiveHomeDir } from '../src/home-dir.js'
 import { 切段, 搜块 } from '../src/chunks.js'
 import { auditMemories, renderAudit } from '../src/tree.js'
 import { 抽引号, 谁说过, 核对引号 } from '../src/quotes.js'
+import { 解会话日志 } from '../src/recall.js'
+import { zstdCompressSync } from 'node:zlib'
 
 let pass = 0
 const ok = (name, fn) => {
@@ -770,4 +772,18 @@ ok('主库叠加：空库不抢主库位置（tests 的临时工作区不该登�
 })
 
 disableWorkspaceTrust()
+ok('多帧会话日志：追加后增量解压，结果与整份重解一致', () => {
+  const 目录 = mkdtempSync(join(tmpdir(), 'neko-zstd-'))
+  const 文件 = join(目录, 'x.jsonl.zstd')
+  const 造帧 = (s: string) => zstdCompressSync(Buffer.from(s, 'utf8'))
+  const 甲 = '{"seq":1,"type":"user/message","data":{"content":"甲","source":{"kind":"user"}}}\n'
+  const 乙 = '{"seq":2,"type":"assistant/message","data":{"message":{"content":"乙"}}}\n'
+  const 丙 = '{"seq":3,"type":"user/message","data":{"content":"丙","source":{"kind":"user"}}}\n'
+  writeFileSync(文件, Buffer.concat([造帧(甲), 造帧(乙)]))
+  assert.equal(解会话日志(文件), 甲 + 乙)
+  // 追加一帧：走增量路径（从上次完整帧的结尾继续解），结果必须和整份重解一样
+  writeFileSync(文件, Buffer.concat([readFileSync(文件), 造帧(丙)]))
+  assert.equal(解会话日志(文件), 甲 + 乙 + 丙)
+})
+
 console.log(`\n通过 ${pass} 项`)

@@ -282,17 +282,25 @@ export function hitQuery(
 // 「加工是路标，原文才是路本身」）。所以命中之后，再从本场会话原文里捞一句原话附上，
 // 字数单独封顶（原话块字数），不跟记忆摘要抢那 900 字预算。
 // 只捞「本场会话」——跨会话要 chunks 表，还没做（见 project todo）。
-export let 原话缓存: { 键: string; 行们: { seq: number; 谁: string; 文: string }[] } | null = null
+export let 原话缓存: { 键: string; 长度: number; 行们: { seq: number; 谁: string; 文: string }[] } | null = null
 
 export function 取本场原话(userText: string): { seq: number; 谁: string; 文: string }[] | null {
   const 文件 = 找最近的会话()
   if (!文件) return null
   try {
-    const st = statSync(文件)
-    const 键 = `${文件}|${st.mtimeMs}|${st.size}`
-    if (!原话缓存 || 原话缓存.键 !== 键) 原话缓存 = { 键, 行们: 抽行(解会话日志(文件)) }
-    // 防串场：最近被写过的会话必须就是这一场（最后一条用户话要能对上这句话的开头）。
-     const 行们 = 原话缓存.行们
+    // 解会话日志 已经是增量的（只解新增的帧）；这里把「抽行」也做成增量，
+    // 否则每轮都要对三十几 MB 文本 split + JSON.parse 一遍（本机实测 270ms 量级）。
+    const 全 = 解会话日志(文件)
+    if (!原话缓存 || 原话缓存.键 !== 文件 || 原话缓存.长度 > 全.length) {
+      原话缓存 = { 键: 文件, 长度: 全.length, 行们: 抽行(全) }
+    } else if (原话缓存.长度 < 全.length) {
+      const 新 = 全.slice(原话缓存.长度)
+      const 切 = 新.indexOf('\n')
+      // 新增这一段可能从半行开始（上一轮末尾那行还没写完），丢掉第一段残行。
+      const 行们 = 切 >= 0 ? 抽行(新.slice(切 + 1)) : []
+      原话缓存 = { 键: 文件, 长度: 全.length, 行们: [...原话缓存.行们, ...行们] }
+    }
+    const 行们 = 原话缓存.行们
     const 末 = [...行们].reverse().find((r) => r.谁 === '主人')
     const 头 = userText.replace(/\s+/g, ' ').trim().slice(0, 12)
     if (!末 || !头 || !末.文.includes(头)) return null
