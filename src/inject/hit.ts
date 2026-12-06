@@ -118,6 +118,9 @@ export function buildReinjection(
   return { text, injectedIds: replayedIds }
 }
 
+/** 上一次 hitQuery 的分段耗时（毫秒）。只给 perf.log 看，不参与任何逻辑。 */
+export const hitPerf = { list: 0, pre: 0, docs: 0, score: 0, confirm: 0, total: 0 }
+
 /** 关键词命中查询（首轮与每条消息链路共用）：active 的 fact/lesson/rules/topic，
  *  范围=全局 或 当前 project 锚定；排除本会话已见（injected+searched）；
  *  不检索本 session 建立的记忆（它们就在上下文里，AI 最清楚，无需命中）。
@@ -131,6 +134,7 @@ export function hitQuery(
   o: InjectOptions,
   dir: string,
 ): Array<{ id: string; level: string; content: string; updated_at: number | null; score?: number }> {
+  const t0 = Date.now()
   const seenState = readSeenFile(workspace, sessionId, dir)
   const currentProject = seenState.currentProject
   const hitRows = [
@@ -163,12 +167,17 @@ export function hitQuery(
     && !(r.importance <= 2 && Date.now() - Math.max(r.updated_at ?? 0, r.last_accessed_at ?? 0) > 365 * 86400000),
   ) // top-K 被旧命中占满时本轮会颗粒无收，注入数恒低于上限
   if (hitRows.length === 0) return []
+  const tList = Date.now()
   const query = userText.slice(0, 500)
   // 「嗯」「行」「这样，可以」这种没有实词的回复：他要接着的是我刚说的那件事，
   // 用我上一条回话当检索句（他原话：「这个的话应该得靠你记你当时说了什么来解决」）。
   const 有实词 = tokenize(query).some((t) => !太常见(t))
   const 检索句 = 有实词 ? query : (seenState.lastSay ?? '')
-  const docs = toDocs(hitRows).map((d) => ({
+  const tPre = Date.now()
+  // toDocs 只算一次，关键词面和正文面共用：原来两条 map 各调一次 toDocs，等于
+  // 把同一批 ~1000 条候选的对象构造做了两遍（内容一样，只是 content 字段不同）。
+  const base = toDocs(hitRows)
+  const docs = base.map((d) => ({
     ...d,
     // 匹配面 = 条目关键词（LLM 提取或自动 bigram；无关键词的旧条目回退内容前 100 字）。
     content: d.keywords.length > 0 ? d.keywords.join(' ') : d.content.slice(0, 100),
@@ -176,10 +185,11 @@ export function hitQuery(
   // 正文路（只在「明确在问记忆」时开）：关键词常漏掉只写在正文里的词
   // （「生日」「胃」），拿正文前 120 字再召一路，和关键词路取并集。
   // 平时不开——正文面太宽，一条长 rules 会变成什么都沾的磁铁（2026-11-22 实测）。
-  const docsFull = toDocs(hitRows).map((d) => ({
+  const docsFull = base.map((d) => ({
     ...d,
     content: [d.keywords.join(' '), d.content.slice(0, 120)].filter((s) => s.length > 0).join(' '),
   }))
+  const tDocs = Date.now()
   // 命中专用打分：交集×覆盖率×艾宾浩斯(updated_at)×importance×title 加成（艾宾浩斯开着）。
   // 上下文路：最近几轮用户消息当暗号叠 0.4 权重（不含本轮，本轮就是 query 本身）。
   // minScore：注入链路宁缺勿滥——0.8 以下的都是靠「已经/这样/记忆」这种常见词蹭上来的。
@@ -204,6 +214,7 @@ export function hitQuery(
     // 由常用字组成的内容词会被整体丢掉，query 变空、一条都翻不到（2026-11-22 实测）。
     relax: 在问记忆,
   })
+  const tScore = Date.now()
   // 正文路并入（只在他明确翻记忆时）：关键词没覆盖、但正文里写着的词也能撞上。
   // 门槛比关键词路高一点（+0.6），免得太容易把正文里顺带提一句的条目拽过来。
   if (在问记忆) {
@@ -256,6 +267,13 @@ export function hitQuery(
   // 注入命中不再直接算「被想起」（2026-12-05 主人指出）：每轮 top-K 都 bump 的话，
   // 一条老被关键词撞上、却从没用上的琐碎记忆会永远续命、永不归档。
   // 现在只记账（markPending），等这一轮我的话真撞上它的标题/关键词再 bumpHit（见 index.ts）。
+  const tEnd = Date.now()
+  hitPerf.list = tList - t0
+  hitPerf.pre = tPre - tList
+  hitPerf.docs = tDocs - tPre
+  hitPerf.score = tScore - tDocs
+  hitPerf.confirm = tEnd - tScore
+  hitPerf.total = tEnd - t0
   return out
 }
 

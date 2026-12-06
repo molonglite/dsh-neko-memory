@@ -51,6 +51,7 @@ import {
   type DreamConfig,
 } from './dream.js'
 import { buildHitInjection, buildInjection, buildReinjection, clearReinjectPending, isReinjectPending, markAccessed, markReinjectPending, markSearched, pushRecent, readProjectQueried, readSeen, readInjected, releaseSeen, setLastSay, takePending } from './inject.js'
+import { hitPerf } from './inject/hit.js'
 import { tokenize, 太常见 } from './bm25.js'
 import type { Level } from './db.js'
 import { 入库日志 } from './chunks.js'
@@ -1176,7 +1177,11 @@ let lastPrune = 0
           }
         } catch { /* 体检失败不影响正常注入 */ }
       }
-      if (Date.now() - t0 > 10) perf(`pre-step hit ${Date.now() - t0}ms sid=${shortSessionId(sid)}`) // 热路径超 10ms 有鬼
+      if (Date.now() - t0 > 10) {
+        // 热路径超 10ms 有鬼。带上 hitQuery 的分段（list=读库+过滤、docs=构造候选、
+        // score=打分、confirm=第二道门），省得以后优化靠猜。
+        perf(`pre-step hit ${Date.now() - t0}ms list=${hitPerf.list} docs=${hitPerf.docs} score=${hitPerf.score} confirm=${hitPerf.confirm} sid=${shortSessionId(sid)}`)
+      }
     }
     return decision
   }
