@@ -802,4 +802,17 @@ ok('多帧会话日志：末尾半帧不该被跳过，补齐后结果与原意�
   assert.equal(解会话日志(文件), 甲 + 丙)
 })
 
+ok('多帧会话日志：中间坏帧不堵住后面的帧', () => {
+  const 目录 = mkdtempSync(join(tmpdir(), 'neko-zstd-'))
+  const 文件 = join(目录, 'z.jsonl.zstd')
+  const 造帧 = (s: string) => zstdCompressSync(Buffer.from(s, 'utf8'))
+  const 甲 = '{"seq":1,"type":"user/message","data":{"content":"甲","source":{"kind":"user"}}}\n'
+  const 乙 = '{"seq":2,"type":"user/message","data":{"content":"乙","source":{"kind":"user"}}}\n'
+  const 丁 = '{"seq":4,"type":"user/message","data":{"content":"丁","source":{"kind":"user"}}}\n'
+  // 丙 的帧头是真的、内容是垃圾：模拟文件中间一个损坏帧
+  const 坏 = Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.from('garbage')])
+  writeFileSync(文件, Buffer.concat([造帧(甲), 造帧(乙), 坏, 造帧(丁)]))
+  assert.equal(解会话日志(文件), 甲 + 乙 + 丁)
+})
+
 console.log(`\n通过 ${pass} 项`)
