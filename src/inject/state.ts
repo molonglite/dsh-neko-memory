@@ -1,6 +1,6 @@
 /** neko-memory - inject/state (split 2026-12). */
 
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Doc } from '../bm25.js'
 import { keywordHitScore, search, tokenize, 太常见 } from '../bm25.js'
@@ -114,6 +114,12 @@ export function readSeenFile(workspace: string, sessionId: string, dir: string):
         : [],
     }
   } catch {
+    // 文件存在却读不出来 = 损坏（半截 JSON / 空文件）。改名留存，别让下一轮的
+    // 「空状态」原样写回去把它抹掉——否则待重注入标记、已注入去重全部无声丢失。
+    const 文件 = sessionsFile(workspace, sessionId, dir)
+    if (existsSync(文件)) {
+      try { renameSync(文件, `${文件}.corrupt-${Date.now()}`) } catch { /* 改名失败就下次再撞 */ }
+    }
     return { injected: [], searched: [], accessed: [], written: [], projectsQueried: [], reinjectPending: false, currentProject: null, recent: [], lastSay: null, lastSayAt: null, pending: [] }
   }
 }
