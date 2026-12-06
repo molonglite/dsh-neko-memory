@@ -166,7 +166,14 @@ export function hitQuery(
     // importance≤1，这一道把「老但 importance=2」也挡在自动注入之外。
     && !(r.importance <= 2 && Date.now() - Math.max(r.updated_at ?? 0, r.last_accessed_at ?? 0) > 365 * 86400000),
   ) // top-K 被旧命中占满时本轮会颗粒无收，注入数恒低于上限
-  if (hitRows.length === 0) return []
+  if (hitRows.length === 0) {
+    // 早退也要刷新打点，否则 perf.log 里显示的是上一轮的耗时（Codex 审查指出）。
+    const t = Date.now()
+    hitPerf.list = t - t0
+    hitPerf.pre = hitPerf.docs = hitPerf.score = hitPerf.confirm = 0
+    hitPerf.total = t - t0
+    return []
+  }
   const tList = Date.now()
   const query = userText.slice(0, 500)
   // 「嗯」「行」「这样，可以」这种没有实词的回复：他要接着的是我刚说的那件事，

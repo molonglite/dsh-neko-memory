@@ -786,4 +786,20 @@ ok('多帧会话日志：追加后增量解压，结果与整份重解一致', (
   assert.equal(解会话日志(文件), 甲 + 乙 + 丙)
 })
 
+ok('多帧会话日志：末尾半帧不该被跳过，补齐后结果与原意一致', () => {
+  const 目录 = mkdtempSync(join(tmpdir(), 'neko-zstd-'))
+  const 文件 = join(目录, 'y.jsonl.zstd')
+  const 造帧 = (s: string) => zstdCompressSync(Buffer.from(s, 'utf8'))
+  const 甲 = '{"seq":1,"type":"user/message","data":{"content":"甲","source":{"kind":"user"}}}\n'
+  const 丙 = '{"seq":3,"type":"user/message","data":{"content":"丙","source":{"kind":"user"}}}\n'
+  const 帧丙 = 造帧(丙)
+  const 半 = Math.floor(帧丙.length / 2)
+  // 先写完整帧甲，再写半个帧丙（模拟写入时正在追尾）
+  writeFileSync(文件, Buffer.concat([造帧(甲), 帧丙.subarray(0, 半)]))
+  assert.equal(解会话日志(文件), 甲)
+  // 补齐剩下半帧：游标必须停在半帧帧头重试，否则这一帧会被永久跳过
+  writeFileSync(文件, Buffer.concat([readFileSync(文件), 帧丙.subarray(半)]))
+  assert.equal(解会话日志(文件), 甲 + 丙)
+})
+
 console.log(`\n通过 ${pass} 项`)
