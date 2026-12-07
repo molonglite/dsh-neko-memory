@@ -23,7 +23,7 @@ export const DEFAULT_RULES_REVIEW_DAYS = 2
 export const CONFIG_DEFAULTS = {
   enabled: true,
   projectDir: '.neko-memory',
-  hitTopK: 2,
+  hitTopK: 3,
   titleMax: 40,
   reflect: true,
   reflectTurns: 7,

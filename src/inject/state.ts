@@ -34,7 +34,7 @@ export interface InjectOptions {
   titleMax: number
 }
 
-export const DEFAULT_OPTS: InjectOptions = { hitTopK: 2, titleMax: 40 }
+export const DEFAULT_OPTS: InjectOptions = { hitTopK: 3, titleMax: 40 }
 
 export function sessionsFile(workspace: string, sessionId: string, dir = '.neko-memory'): string {
   // 会话 id 可能含 Windows 文件名非法字符（#56：飞书桥 lark-link:dm:…:0 的冒号）——

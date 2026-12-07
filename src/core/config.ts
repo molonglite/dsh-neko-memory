@@ -80,7 +80,7 @@ export const config = z.object({
    *  它也不是设置页 FieldSpec，页面与 resolveConfig 都不读它。 */
   homeDirPresets: z.dict(z.string()).default(homeDirPresetsDefault()),
   /** 关键词命中条数上限（fact/lesson/rules/topic 短条目，每条用户消息命中注入）。 */
-  hitTopK: z.number().min(0).max(10).default(2),
+  hitTopK: z.number().min(0).max(10).default(3),
   /** 导引标题截断长度。 */
   titleMax: z.number().min(10).max(200).default(40),
   /** 是否在 ReAct 任务结束后自动注入反思。 */
@@ -299,7 +299,7 @@ export function resolveConfig(config: unknown): ResolvedConfig {
     enabled: c.enabled ?? true,
     projectDir: c.projectDir ?? '.neko-memory',
     homeDir: typeof c.homeDir === 'string' ? c.homeDir : undefined,
-    hitTopK: c.hitTopK ?? 2,
+    hitTopK: c.hitTopK ?? 3,
     titleMax: c.titleMax ?? 40,
     reflect: c.reflect ?? true,
     reflectTurns: c.reflectTurns ?? 7,
