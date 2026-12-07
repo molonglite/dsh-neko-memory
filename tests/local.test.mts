@@ -385,18 +385,27 @@ ok('备份：工作区短标签稳定且不同目录不撞', () => {
   assert.ok(/^[\p{L}\p{N}_.-]+-[0-9a-f]{8}$/u.test(a), a)
 })
 
-ok('日志清扫：48h 没动的日志删掉、诊断日志超 5MB 轮转一代', () => {
+ok('日志清扫：3 天没动的日志删掉、诊断日志超 5MB 轮转、旧行按天裁掉', () => {
   const dir = mkdtempSync(join(tmpdir(), 'neko-logs-'))
   const stale = join(dir, 'apply-error.log')
   writeFileSync(stale, 'x')
-  const oldSec = (Date.now() - 50 * 3600 * 1000) / 1000
+  const oldSec = (Date.now() - 74 * 3600 * 1000) / 1000
   utimesSync(stale, oldSec, oldSec)
   writeFileSync(join(dir, 'settings-diag.log'), 'y'.repeat(6 * 1024 * 1024))
+  // 按行裁：日志一直在写、mtime 永远新鲜，得靠行首时间戳判断老不老
+  const perf = join(dir, 'perf.log')
+  const 老行 = new Date(Date.now() - 4 * 86400 * 1000).toISOString()
+  const 新行 = new Date(Date.now() - 1 * 86400 * 1000).toISOString()
+  writeFileSync(perf, `[${老行}] 老行\n[${新行}] 新行\n`)
   const r = sweepHomeLogs(dir, Date.now())
   assert.ok(r.swept.includes('apply-error.log'), JSON.stringify(r))
   assert.equal(r.rotated, true)
   assert.ok(existsSync(join(dir, 'settings-diag.log.old')), '诊断日志要轮转成 .old')
   assert.ok(!existsSync(join(dir, 'settings-diag.log')), '轮转后原文件不该还在')
+  assert.equal(r.trimmed, 1, JSON.stringify(r))
+  const left = readFileSync(perf, 'utf8')
+  assert.ok(left.includes('新行'), '一天前的行要留')
+  assert.ok(!left.includes('老行'), '四天前的行要删掉')
 })
 
 ok('问句形态：写进 ask 的问法能把提问捞回来', () => {

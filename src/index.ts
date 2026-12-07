@@ -633,7 +633,7 @@ async function applyInner(ctx: Context, config: unknown): Promise<void> {
   perf(`apply #${applyNo} pid=${process.pid}`)
   const sweptHome = sweepHomeLogs()
   if (sweptHome.swept.length > 0 || sweptHome.rotated) {
-    perf(`home-log sweep: ${sweptHome.swept.join(',') || '-'}${sweptHome.rotated ? ' +perf.log->old' : ''}`)
+    perf(`home-log sweep: ${sweptHome.swept.join(',') || '-'}${sweptHome.rotated ? ' +perf.log->old' : ''}${sweptHome.trimmed ? ` +trimmed ${sweptHome.trimmed}` : ''}`)
   }
   loadWindowIndex(resolved.projectDir) // 恢复窗口索引（热重载/重启后旧窗口不失联）
 

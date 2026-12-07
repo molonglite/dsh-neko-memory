@@ -89,7 +89,8 @@ export function perfEvent(): void {
 // migrate-v0-state.json(.bak)、prompts/ 等非日志住户。判定用文件 mtime（append
 // 天然维护，恒等于最后一行的时刻，零解析）；双实例共享本目录时，活跃实例持续
 // 刷新 mtime，天然防误删活日志。单文件失败（占用/权限）静默跳过，下次启动再试。
-export const LOG_RETENTION_MS = 48 * 60 * 60 * 1000
+// 2026-12-07 主人改口径：日志只存三天，三天以前的删掉（原来 48h 是按「多久没写」判）
+export const LOG_RETENTION_MS = 3 * 24 * 60 * 60 * 1000
 export const PERF_LOG_ROTATE_BYTES = 5 * 1024 * 1024
 export const HOME_LOGS = ['perf.log', 'perf.log.old', 'settings-register-error.log', 'apply-error.log', 'settings-diag.log']
 // 需要按大小轮转的日志（都是「只该用来定位当场问题、留一代就够」的诊断日志）
@@ -114,6 +115,10 @@ export function sweepHomeLogs(dir = activeHomeDir(), now = Date.now()): { swept:
       /* 不存在/占用/权限：跳过 */
     }
   }
+  // 按行裁：日志一直在写、mtime 永远新鲜，单看 mtime 永远删不掉；
+  // 超过保留期的行整段丢掉（轮转上限 5MB，启动时读一遍可忽略）。
+  let trimmed = 0
+  for (const name of ROTATE_LOGS) trimmed += 裁剪旧行(join(dir, name), cutoff)
   let rotated = false
   for (const name of ROTATE_LOGS) {
     try {
@@ -126,7 +131,33 @@ export function sweepHomeLogs(dir = activeHomeDir(), now = Date.now()): { swept:
       /* 不存在（刚被 48h 清掉）/被另一实例占用：跳过，下次启动再轮转 */
     }
   }
-  return { swept, rotated }
+  return { swept, rotated, trimmed }
+}
+
+/** 只留行首时间戳晚于 cutoff 的行；返回删掉的行数。行格式 `[ISO] msg`，
+ *  没有时间戳的行（异常行）一律保留。文件不存在/读写失败返回 0。 */
+export function 裁剪旧行(file: string, cutoff: number): number {
+  try {
+    const text = readFileSync(file, 'utf8')
+    if (!text) return 0
+    const keep: string[] = []
+    let dropped = 0
+    for (const line of text.split('\n')) {
+      if (!line) continue
+      const end = line.indexOf(']')
+      const t = end > 1 ? Date.parse(line.slice(1, end)) : Number.NaN
+      if (Number.isFinite(t) && t < cutoff) {
+        dropped += 1
+        continue
+      }
+      keep.push(line)
+    }
+    if (dropped === 0) return 0
+    writeFileSync(file, keep.length ? keep.join('\n') + '\n' : '')
+    return dropped
+  } catch {
+    return 0
+  }
 }
 
 /** homeDirPresets 的启动期快照（模块加载时取一次；异常回空表——meta 缺席只损失
