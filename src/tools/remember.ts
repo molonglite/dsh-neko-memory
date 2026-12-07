@@ -170,7 +170,7 @@ export function rememberTool(dir: string): ToolDefinition {
         if (ask) patch.ask = ask
         patch.keywords = keywords // 显式关键词才覆盖合并目标（能走到这里说明关键词非空）
         db.update(level, merged.id, patch)
-        db.logEdit(level, merged.id, 'merge', source_session)
+        db.logEdit(level, merged.id, 'merge', source_session, merged.content)
         // 写痕迹（v0.23.0）：合并落库也记入 written——压缩重注入第三块回放本会话写过的记忆。
         markWritten(workspace, source_session ?? 'unknown', [merged.id], dir)
         // 读回合并后的实际存储结果（关键词等），让模型知道最终落库形态。

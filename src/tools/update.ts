@@ -130,7 +130,8 @@ export function updateTool(dir: string): ToolDefinition {
       if (ok && Object.keys(patch).length > 0) {
         // 改动历史（本地增强）：动作按 status 变更细分，其余算 update。
         const action = patch.status === 'archived' ? 'archive' : patch.status === 'stale' ? 'stale' : patch.status === 'active' ? 'restore' : 'update'
-        db.logEdit(found.level, found.row.id, action, sessionId)
+        // 覆盖 content 的改写，把旧正文一起留底（2026-12-07，别让改动不可逆）。
+        db.logEdit(found.level, found.row.id, action, sessionId, patch.content != null ? found.row.content : null)
       }
       // 写痕迹（v0.23.0）：实际落库（patch 非空且 update 成功）才记——空 patch 无字段变化不算写。
       if (ok && Object.keys(patch).length > 0) markWritten(workspace, sessionId ?? 'unknown', [found.row.id], dir)

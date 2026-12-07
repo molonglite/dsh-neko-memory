@@ -62,8 +62,13 @@ export class MemoryDb {
       level TEXT NOT NULL,
       action TEXT NOT NULL,
       session TEXT,
-      at INTEGER NOT NULL
+      at INTEGER NOT NULL,
+      before TEXT
     )`)
+    // 2026-12-07：旧正文留底。remember 合并 / update 会整段覆盖 content，主人才发现「旧记忆
+    // 直接被新记忆盖住」——盖掉的细节以前只能翻会话原文。这一列存被替换前的那段，旧库补列，
+    // 已经有这列会抛 duplicate，吞掉即可（不改七层表结构、不迁移数据）。
+    try { this.db.exec('ALTER TABLE memory_edits ADD COLUMN before TEXT') } catch { /* 已有 */ }
     this.db.exec('CREATE INDEX IF NOT EXISTS idx_memory_edits_mid ON memory_edits(memory_id)')
     // 原话块（2026-11-24）：把「压成记忆之前的那段原文」按轮存下来，检索命中后能回看原话。
     // 记忆是路标、原文才是路本身（BV1Nyx764E5W）；每轮一行，seq_from/seq_to 指向会话日志里的
@@ -179,22 +184,25 @@ export class MemoryDb {
   }
 
   /** 记一条改动（工具层每次真落库后调用；无变化不记）。 */
-  logEdit(level: Level, memoryId: string, action: string, session: string | null): void {    this.p('INSERT INTO memory_edits (memory_id, level, action, session, at) VALUES (?, ?, ?, ?, ?)').run(
+  logEdit(level: Level, memoryId: string, action: string, session: string | null, before?: string | null): void {
+    this.p('INSERT INTO memory_edits (memory_id, level, action, session, at, before) VALUES (?, ?, ?, ?, ?, ?)').run(
       memoryId,
       level,
       action,
       session,
       Date.now(),
+      before ?? null,
     )
   }
 
-  /** 取某条记忆的改动历史（新→旧）。 */
-  editsOf(memoryId: string, limit = 10): Array<{ action: string; session: string | null; at: number }> {
-    const rows = this.p('SELECT action, session, at FROM memory_edits WHERE memory_id = ? ORDER BY at DESC, id DESC LIMIT ?').all(memoryId, limit) as Array<Record<string, unknown>>
+  /** 取某条记忆的改动历史（新→旧，带覆盖前的旧正文）。 */
+  editsOf(memoryId: string, limit = 10): Array<{ action: string; session: string | null; at: number; before?: string | null }> {
+    const rows = this.p('SELECT action, session, at, before FROM memory_edits WHERE memory_id = ? ORDER BY at DESC, id DESC LIMIT ?').all(memoryId, limit) as Array<Record<string, unknown>>
     return rows.map((r) => ({
       action: String(r.action),
       session: r.session == null ? null : String(r.session),
       at: Number(r.at),
+      ...(r.before == null ? {} : { before: String(r.before) }),
     }))
   }
 

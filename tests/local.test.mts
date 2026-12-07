@@ -160,6 +160,13 @@ ok('改动历史：limit 生效且不串条目', () => {
   assert.equal(db.editsOf('aaa111', 2).length, 2)
   assert.equal(db.editsOf('bbb222', 10).length, 1)
 })
+ok('改动历史：覆盖 content 时留下被替换的旧正文', () => {
+  db.logEdit('fact', 'ccc333', 'remember', 's1')
+  db.logEdit('fact', 'ccc333', 'merge', 's2', '旧的写法：白米 3 斗、海盐 2 包')
+  const list = db.editsOf('ccc333', 10)
+  assert.equal(list[0].before, '旧的写法：白米 3 斗、海盐 2 包')
+  assert.equal(list[1].before, undefined) // 没传就不编一条空串
+})
 
 
 disableWorkspaceTrust()

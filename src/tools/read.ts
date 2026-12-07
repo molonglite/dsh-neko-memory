@@ -81,13 +81,15 @@ export function readTool(dir: string): ToolDefinition {
         parts.push(String(v.content ?? ''))
         if (Array.isArray(v.edits) && v.edits.length > 0) {
           const lines = v.edits.slice(0, 5).map((e) => {
-            const x = e as { action?: unknown; session?: unknown; at?: unknown }
+            const x = e as { action?: unknown; session?: unknown; at?: unknown; before?: unknown }
             const d = typeof x.at === 'number' ? new Date(x.at) : null
             const pad = (n: number): string => String(n).padStart(2, '0')
             const when = d === null ? '' : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
             const sid = typeof x.session === 'string' && x.session ? x.session.replace(/^session-/, '').slice(0, 8) : ''
             const who = sid ? ` ${sid}` : ''
-            return `${String(x.action ?? '')}${who} ${when}`.trim()
+            // 覆盖前旧正文（2026-12-07）：被盖掉的细节不用再翻会话原文，截 60 字够认出是哪版。
+            const旧 = typeof x.before === 'string' && x.before ? `（旧：${x.before.slice(0, 60)}${x.before.length > 60 ? '…' : ''}）` : ''
+            return `${String(x.action ?? '')}${who} ${when}${旧}`.trim()
           })
           parts.push(`改动史：${lines.join(' / ')}`)
         }
