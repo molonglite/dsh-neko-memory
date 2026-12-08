@@ -1,6 +1,6 @@
 # 变更记录
 
-## 1.0.2 — 2026-12-08
+## 1.1.0 — 2026-12-08
 
 ### 记忆演化：有效期 / 接管者 / 证据
 一条记忆以前只有「什么时候记的」和「动不动」。但「主人最近在省钱」这种话过了俩月就不该再当真，「主人喜欢咖啡」却可以一直有效——两者在库里长得一模一样，只能靠时间戳猜。
@@ -15,6 +15,12 @@
 `memory_update` 加对应四个入参（`valid_until` 认 `2026-12-31` 和 `月底前`/`3天后`），`memory_read` 回显有效期、接管者、证据；改动史的动作细分到 `supersede`/`reject`/`contest`。
 
 来源：Mnemosyne 的 Memory Bank 数据契约（`canyueY/mnemosyne-memory-bank` 的 3.3/4.2/4.3/4.4）。只搬了字段语义，没搬它的独立 Evidence 表、Observation 层和 Entity/Relation 图——那套是换整个架构，现有库不值当。测试 64 项（新增 5 项覆盖过期过滤、接管、候选池、老库补列）。
+
+### 顺带修：`memory_read` 读带改动史的条目仍会崩
+1.0.1 修的是渲染那层的 `const旧` 语法，但 `edits` 数组的 output schema 一直没声明 `before` 字段——返回体里有、schema 里没有，DSH 校验直接判 `"value.edits[0].before" is not a declared property (additionalProperties: false)`，整次调用失败。补上声明即可。
+
+### 版本为什么跳 minor
+表结构加列、状态枚举扩态、工具加参数——都是新增能力；老库打开自动补列，旧调用一个参数不改照样跑，没有破坏性变更。所以是 `1.1.0`，不是 `1.0.2`。
 
 ## 1.0.1 — 2026-12-08
 
