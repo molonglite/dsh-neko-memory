@@ -1,12 +1,5 @@
 # 变更记录
 
-## 1.1.1 — 2026-12-08
-
-### `memory_recall` 一调就报 `会话缓存 is not defined`
-`src/tools/recall.ts` 第 70 行起读写模块级缓存 `会话缓存`，但这个变量只声明在 `src/tools/audit.ts:104`，既没 `export` 也没导入——在那个文件里用等于凭空喊一个名字。esbuild 只做语法转换不做类型检查，编得过；ESM 严格模式下运行时读到未声明的名字直接 `ReferenceError`，整个翻原话的功能断掉（`memory_search` / `memory_read` 不受影响）。
-
-补上模块级声明即可。两个文件各存一份缓存，各管各的文件，互不干扰。
-
 ## 1.1.0 — 2026-12-08
 
 ### 记忆演化：有效期 / 接管者 / 证据
@@ -25,6 +18,9 @@
 
 ### 顺带修：`memory_read` 读带改动史的条目仍会崩
 1.0.1 修的是渲染那层的 `const旧` 语法，但 `edits` 数组的 output schema 一直没声明 `before` 字段——返回体里有、schema 里没有，DSH 校验直接判 `"value.edits[0].before" is not a declared property (additionalProperties: false)`，整次调用失败。补上声明即可。
+
+### 顺带修：`memory_recall` 一调就报 `会话缓存 is not defined`
+`src/tools/recall.ts` 第 70 行起读写模块级缓存 `会话缓存`，但这个变量只声明在 `src/tools/audit.ts:104`，既没 `export` 也没导入——在那个文件里用等于凭空喊一个名字。esbuild 只做语法转换不做类型检查，编得过；ESM 严格模式下运行时读到未声明的名字直接 `ReferenceError`，整个翻原话的功能断掉（`memory_search` / `memory_read` 不受影响）。补上模块级声明即可，两个文件各存一份缓存，各管各的文件。
 
 ### 版本为什么跳 minor
 表结构加列、状态枚举扩态、工具加参数——都是新增能力；老库打开自动补列，旧调用一个参数不改照样跑，没有破坏性变更。所以是 `1.1.0`，不是 `1.0.2`。
