@@ -1337,10 +1337,12 @@ let lastPrune = 0
       // #57：动态路由全部过鉴权闸（与官方 /api 同闸）——webServer.register 不经过
       // dsh-client-connection 的鉴权层，裸注册曾跨站可读可写。连接服务整个缺失时
       // 保守 503（鉴权不可用就宁可不可用）。静态资源型路由（本插件无）保持开放。
-      const connection = connectionAuthOf(ctx)
+      // 连接服务可能晚于路由注册就绪（与 webServer 同款启动竞态）。注册时取一次会把
+      // 它永久绑成 undefined，之后每条请求都走「鉴权不可用」的 503（2026-12-08 实测
+      // 冷启动后 dreamed-sessions / skip-dreams 一直 503，热重载才恢复）。所以请求时现取。
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const gated = (handler: (req: any, res: any) => void): ((req: unknown, res: unknown) => void) =>
-        authGate(connection, handler) as (req: unknown, res: unknown) => void
+        (req, res) => (authGate(connectionAuthOf(ctx), handler) as (req: unknown, res: unknown) => void)(req, res)
       const registerOne = (route: { kind: 'exact'; path: string; handler: (req: unknown, res: unknown) => void }): void => {
         try {
           routeDisposers.push(ctx.effect(() => ws.register(route)))

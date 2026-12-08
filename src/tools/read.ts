@@ -88,7 +88,7 @@ export function readTool(dir: string): ToolDefinition {
             const sid = typeof x.session === 'string' && x.session ? x.session.replace(/^session-/, '').slice(0, 8) : ''
             const who = sid ? ` ${sid}` : ''
             // 覆盖前旧正文（2026-12-07）：被盖掉的细节不用再翻会话原文，截 60 字够认出是哪版。
-            const旧 = typeof x.before === 'string' && x.before ? `（旧：${x.before.slice(0, 60)}${x.before.length > 60 ? '…' : ''}）` : ''
+            const 旧 = typeof x.before === 'string' && x.before ? `（旧：${x.before.slice(0, 60)}${x.before.length > 60 ? '…' : ''}）` : ''
             return `${String(x.action ?? '')}${who} ${when}${旧}`.trim()
           })
           parts.push(`改动史：${lines.join(' / ')}`)
