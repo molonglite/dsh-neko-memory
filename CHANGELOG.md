@@ -1,5 +1,21 @@
 # 变更记录
 
+## 1.0.2 — 2026-12-08
+
+### 记忆演化：有效期 / 接管者 / 证据
+一条记忆以前只有「什么时候记的」和「动不动」。但「主人最近在省钱」这种话过了俩月就不该再当真，「主人喜欢咖啡」却可以一直有效——两者在库里长得一模一样，只能靠时间戳猜。
+
+七层表各加四列（老库打开时自动 `ALTER TABLE` 补，不迁移数据）：
+- `valid_from` / `valid_until`：这条记忆本身的有效期。跟 `due_at` 不是一回事——`due_at` 是这事什么时候到期，`valid_until` 是这条记忆什么时候不再是事实。过期后不注入、不参与检索，行和改动史都还在。
+- `superseded_by`：被哪条接管。旧条留着并指向新条，「两条打架信新的」从此是显式声明，不再是猜时间戳。
+- `evidence`：支持或推翻这条的原文/出处，一行一条。
+
+状态从三态扩到七态：`active` / `stale` / `archived` 之外加了 `candidate`（没实锤）/ `contested`（有争议）/ `superseded`（被接管）/ `rejected`（本身错了）。候选池收 `active + candidate + contested`，后两个能被搜到但不被当真；`superseded`/`rejected` 不参与。
+
+`memory_update` 加对应四个入参（`valid_until` 认 `2026-12-31` 和 `月底前`/`3天后`），`memory_read` 回显有效期、接管者、证据；改动史的动作细分到 `supersede`/`reject`/`contest`。
+
+来源：Mnemosyne 的 Memory Bank 数据契约（`canyueY/mnemosyne-memory-bank` 的 3.3/4.2/4.3/4.4）。只搬了字段语义，没搬它的独立 Evidence 表、Observation 层和 Entity/Relation 图——那套是换整个架构，现有库不值当。测试 64 项（新增 5 项覆盖过期过滤、接管、候选池、老库补列）。
+
 ## 1.0.1 — 2026-12-08
 
 两条都是真机踩出来的。

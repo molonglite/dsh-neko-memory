@@ -23,7 +23,7 @@
 - memory_search.param.level: 限定层级，逗号多选：fact/lesson/topic/rules/project/soul/user（默认 fact,lesson,topic,rules）。
 - memory_search.param.project: 按项目名过滤（逗号多选，OR；"全局"/未标记天然包含）。
 - memory_search.param.path: 只在这条分类枝里搜（前缀闭包，含子枝）。
-- memory_search.param.status: 按状态过滤（active/archived/stale/all；默认 active，todo 类 stale 视为已完成参与；all=不过滤）。
+- memory_search.param.status: 按状态过滤（active/candidate/contested/stale/archived/superseded/rejected/all；默认 active，todo 类 stale 视为已完成参与；all=不过滤）。
 - memory_search.param.days: 只看最近 N 天创建的条目（按创建时间）。
 - memory_search.param.k: 返回条数上限。
 - memory_search.param.content_max: 每条内容截断长度，0=全文。
@@ -50,7 +50,7 @@
 
 ### memory_update
 
-- memory_update.description: 更新某条记忆（内容/重要性/状态/项目归属/目标句/关键词等）。status：active / stale（完结：todo 完成、话题达成 → 视为 done）/ archived（删除：过时作废/重复/被替代）。
+- memory_update.description: 更新某条记忆（内容/重要性/状态/项目归属/目标句/关键词/有效期/证据等）。status 七态：active / stale（完结：todo 完成、话题达成 → 视为 done）/ archived（删除：过时作废/重复）/ candidate（还没实锤，可参考别当真）/ contested（有争议，支持和推翻的证据都有）/ superseded（被另一条接管，配合 superseded_by）/ rejected（这条本身是错的）。
 - memory_update.param.id: 记忆 id。
 - memory_update.param.content: 新内容（topic 重写：起因经过发展结果 ≤300 字）。
 - memory_update.param.status: 新状态。
@@ -59,6 +59,10 @@
 - memory_update.param.project: 新项目名；全局填"全局"；多项目英文逗号；传空字符串=清空归属。
 - memory_update.param.keywords: 新关键词（不传或空数组=不更新）。
 - memory_update.param.ask: 补/改问句形态；传空字符串清空。
+- memory_update.param.valid_until: 这条记忆到什么时候不再作数（"2026-12-31"/"月底前"/"3天后"）；传空字符串=恢复长期有效。过期后不注入、不检索，数据留着。跟 due_at 不是一回事——due_at 是这事什么时候到期，valid_until 是这条记忆本身什么时候不再是事实（例如"主人最近在省钱"过了俩月就不该当真）。
+- memory_update.param.valid_from: 这条从什么时候算数；只在补录旧事时用。
+- memory_update.param.superseded_by: 被哪条接管（那条的 id）；配 status=superseded 用。旧条留着，指向新条。
+- memory_update.param.evidence: 支持或推翻这条的原文/出处，一行一条（最多 5 行）。推翻的证据才是状态该变的理由。
 
 ### memory_project
 

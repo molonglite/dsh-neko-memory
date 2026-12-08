@@ -49,6 +49,10 @@ export function readTool(dir: string): ToolDefinition {
           ask: { type: 'string' },
           goal: { type: 'string' },
           corrected: { type: 'boolean' },
+          valid_from: { type: 'number' },
+          valid_until: { type: 'number' },
+          superseded_by: { type: 'string' },
+          evidence: { type: 'string' },
           created_at: { type: 'number' },
           updated_at: { type: 'number' },
           edits: {
@@ -78,6 +82,20 @@ export function readTool(dir: string): ToolDefinition {
         if (typeof v.injected === 'number' && v.injected > 0) {
           parts.push(`被注入 ${v.injected} 次 / 被引用 ${Number(v.used ?? 0)} 次（引用只认字面撞上，是下限）`)
         }
+        // 演化信息（2026-12-08）：这条什么时候算数、被谁接管、凭什么。
+        if (typeof v.valid_until === 'number' || typeof v.valid_from === 'number') {
+          const d = (ms: number): string => {
+            const x = new Date(ms)
+            const pad = (n: number): string => String(n).padStart(2, '0')
+            return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`
+          }
+          const 起 = typeof v.valid_from === 'number' ? d(v.valid_from) : '创建时'
+          const 止 = typeof v.valid_until === 'number' ? d(v.valid_until) : '长期'
+          const 过期 = typeof v.valid_until === 'number' && v.valid_until <= Date.now() ? '（已过期，不再注入/检索）' : ''
+          parts.push(`有效期：${起} → ${止}${过期}`)
+        }
+        if (typeof v.superseded_by === 'string' && v.superseded_by) parts.push(`被接管：${v.superseded_by.slice(0, 8)}（这条已被它取代）`)
+        if (typeof v.evidence === 'string' && v.evidence) parts.push(`证据：${v.evidence.replace(/\n/g, ' / ')}`)
         parts.push(String(v.content ?? ''))
         if (Array.isArray(v.edits) && v.edits.length > 0) {
           const lines = v.edits.slice(0, 5).map((e) => {
@@ -131,6 +149,10 @@ export function readTool(dir: string): ToolDefinition {
         ask: row.ask ?? '',
         goal: row.goal ?? '',
         corrected: row.corrected === 1,
+        ...(row.valid_from == null ? {} : { valid_from: row.valid_from }),
+        ...(row.valid_until == null ? {} : { valid_until: row.valid_until }),
+        ...(row.superseded_by == null ? {} : { superseded_by: row.superseded_by }),
+        ...(row.evidence == null ? {} : { evidence: row.evidence }),
         created_at: row.created_at,
         updated_at: row.updated_at,
         edits: getDb(workspace, dir).editsOf(row.id, 10),

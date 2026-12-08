@@ -4,7 +4,7 @@ import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { isAbsolute, resolve } from 'node:path'
 import { statSync } from 'node:fs'
 import { findSimilar, looksLikeCorrection, search, tokenize, withLater, type RankedHit } from '../bm25.js'
-import { getDb, getDreamWorkspace, globalProjectMarker, isGlobalProject, normalizePath, projectCovers, projectLabel, projectList, relativeTime, type Level, LEVELS, type MemoryPatch, type MemoryRow, type ProjectSubcategory, PROJECT_SUBCATEGORIES } from '../db.js'
+import { getDb, getDreamWorkspace, globalProjectMarker, isGlobalProject, normalizePath, projectCovers, projectLabel, projectList, relativeTime, STATUSES, type Level, LEVELS, type MemoryPatch, type MemoryRow, type ProjectSubcategory, type Status, PROJECT_SUBCATEGORIES } from '../db.js'
 import { auditMemories, buildTree, renderAudit, renderTree } from '../tree.js'
 import { 找最近的会话, 抽行, 解会话日志, 检索原文, 渲染原文 } from '../recall.js'
 import { fillTemplate, keyedValue } from '../prompt-loader.js'
@@ -18,6 +18,19 @@ import { 抽到期日 } from '../timeparse.js'
 import { 搜块 } from '../chunks.js'
 import { T, L, refuseOrThrow, describeArg, normalizeKeywords, coerceNumber, coerceBoolean, filterSearchable, workspaceOf, sessionIdOf, extractKeywords, similarity, DEDUP_THRESHOLD } from './shared.js'
 
+/** 有效期入参 → 毫秒：ISO/常见日期串直接 Date.parse，「月底前」「3天后」这类走抽到期日。
+ *  空字符串 = null（清掉，恢复长期有效）；认不出就抛，别静默当没传。 */
+function 解析有效期(v: unknown, 字段: string): number | null | undefined {
+  if (typeof v !== 'string') return undefined
+  const s = v.trim()
+  if (!s) return null
+  const t = Date.parse(s)
+  if (Number.isFinite(t)) return t
+  const 命中 = 抽到期日(s, Date.now())
+  if (命中.length > 0) return 命中[0].at
+  throw new Error(`memory_update: ${字段} 认不出日期「${s}」，请写 2026-12-31 这种，或者「月底前」「3天后」`)
+}
+
 export function updateTool(dir: string): ToolDefinition {
   return {
     name: 'memory_update',
@@ -29,11 +42,27 @@ export function updateTool(dir: string): ToolDefinition {
       properties: {
         id: { type: 'string', description: T('memory_update.param.id') },
         content: { type: 'string', description: T('memory_update.param.content') },
-        status: { type: 'string', enum: ['active', 'archived', 'stale'], description: T('memory_update.param.status') },
+        status: { type: 'string', enum: [...STATUSES], description: T('memory_update.param.status') },
         importance: { type: 'integer', description: T('memory_update.param.importance') },
         goal: { type: 'string', description: T('memory_update.param.goal') },
         project: { type: 'string', description: T('memory_update.param.project') },
         keywords: { type: 'array', items: { type: 'string' }, description: T('memory_update.param.keywords') },
+        valid_until: {
+          type: 'string',
+          description: '这条记忆到什么时候就不再作数（"2026-12-31" 或 "月底前"/"3天后"）。传空字符串=清掉（恢复长期有效）。过期后不注入、不参与检索，数据还在。',
+        },
+        valid_from: {
+          type: 'string',
+          description: '这条从什么时候开始算数，格式同上。只在补录旧事时用；不填就是从创建时间算起。',
+        },
+        superseded_by: {
+          type: 'string',
+          description: '被哪条记忆接管了（那条的 id）。通常配合 status=superseded 一起用。传空字符串=清掉。',
+        },
+        evidence: {
+          type: 'string',
+          description: '证据：支持或推翻这条的原文/出处，一行一条（最多 5 行）。推翻的证据优先于支持——它才是这条会变成 contested/superseded 的理由。',
+        },
         path: {
           type: 'string',
           description: '改这条记忆的分类树路径（形如「聊天/QQ/群聊/某群(群号)」）。传空字符串表示清成未分类。',
@@ -74,7 +103,7 @@ export function updateTool(dir: string): ToolDefinition {
     },
     async execute(args: unknown, exec: ToolRunContext) {
       refuseOrThrow('write', exec)
-      const parsed = args as { id?: unknown; content?: unknown; status?: unknown; importance?: unknown; goal?: unknown; project?: unknown; keywords?: unknown; path?: unknown }
+      const parsed = args as { id?: unknown; content?: unknown; status?: unknown; importance?: unknown; goal?: unknown; project?: unknown; keywords?: unknown; path?: unknown; ask?: unknown; valid_until?: unknown; valid_from?: unknown; superseded_by?: unknown; evidence?: unknown }
       const id = typeof parsed.id === 'string' ? parsed.id.trim() : ''
       if (!id) throw new Error('memory_update: id 不能为空')
       const workspace = workspaceOf(exec)
@@ -101,7 +130,7 @@ export function updateTool(dir: string): ToolDefinition {
         return r.text
       }
       if (typeof parsed.content === 'string' && parsed.content.trim()) patch.content = scrubbedText(parsed.content.trim())
-      if (typeof parsed.status === 'string' && ['active', 'archived', 'stale'].includes(parsed.status)) patch.status = parsed.status as MemoryPatch['status']
+      if (typeof parsed.status === 'string' && STATUSES.includes(parsed.status as Status)) patch.status = parsed.status as MemoryPatch['status']
       const importanceRaw = coerceNumber(parsed.importance)
       if (importanceRaw !== undefined) patch.importance = Math.round(importanceRaw)
       if (typeof parsed.goal === 'string' && parsed.goal.trim() && found.level === 'topic') patch.goal = scrubbedText(parsed.goal.trim())
@@ -124,12 +153,42 @@ export function updateTool(dir: string): ToolDefinition {
         const 句 = parsed.ask.split(/[\n；;]+/).map((s) => s.trim()).filter(Boolean).slice(0, 3).join('\n').slice(0, 200)
         patch.ask = 句 || null
       }
+      // 有效期（2026-12-08）：valid_until = 这条记忆本身到什么时候不作数；到期后不注入、不检索，
+      // 但行还在、改动史还在——错的不是数据没了，是别再拿它当事实。
+      if (parsed.valid_until !== undefined) {
+        const t = 解析有效期(parsed.valid_until, 'valid_until')
+        if (t !== undefined) patch.valid_until = t
+      }
+      if (parsed.valid_from !== undefined) {
+        const t = 解析有效期(parsed.valid_from, 'valid_from')
+        if (t !== undefined) patch.valid_from = t
+      }
+      // 接管者：存全 id（短 id 先解析，歧义/不存在都报错，别静默存一个指不到的 id）。
+      if (typeof parsed.superseded_by === 'string') {
+        const s = parsed.superseded_by.trim()
+        if (!s) patch.superseded_by = null
+        else {
+          const 目标 = db.findByIdAll(s)
+          if (目标.length === 0) throw new Error(`memory_update: superseded_by 指向的记忆「${s}」不存在`)
+          if (目标.length > 1) throw new Error(`memory_update: superseded_by 短 id「${s}」命中 ${目标.length} 条，请用完整 id`)
+          patch.superseded_by = 目标[0].row.id
+        }
+      }
+      // 证据：一行一条，最多 5 行（再多就不是证据是抄书了）。
+      if (typeof parsed.evidence === 'string') {
+        const 行 = parsed.evidence.split(/\n+/).map((s) => s.trim()).filter(Boolean).slice(0, 5).join('\n')
+        patch.evidence = 行 ? scrubbedText(行) : null
+      }
       // 记忆时间戳 = 最后更新时间：db.update 内部自动刷新 updated_at（任何 update 都刷新）。
       // patch 为空（如只想传 keywords:[] 表达"不更新"）→ 视为调用成功、无字段变化。
       const ok = Object.keys(patch).length > 0 ? db.update(found.level, found.row.id, patch) : true
       if (ok && Object.keys(patch).length > 0) {
         // 改动历史（本地增强）：动作按 status 变更细分，其余算 update。
-        const action = patch.status === 'archived' ? 'archive' : patch.status === 'stale' ? 'stale' : patch.status === 'active' ? 'restore' : 'update'
+        const 动作: Record<string, string> = {
+          archived: 'archive', stale: 'stale', active: 'restore',
+          superseded: 'supersede', rejected: 'reject', contested: 'contest', candidate: 'candidate',
+        }
+        const action = (patch.status && 动作[patch.status]) || 'update'
         // 覆盖 content 的改写，把旧正文一起留底（2026-12-07，别让改动不可逆）。
         db.logEdit(found.level, found.row.id, action, sessionId, patch.content != null ? found.row.content : null)
       }

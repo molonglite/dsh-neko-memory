@@ -265,6 +265,11 @@ export class MemoryDb {
       if (!cols.has('ask')) {
         this.db.exec(`ALTER TABLE ${level} ADD COLUMN ask TEXT`)
       }
+      // 2026-12-08：记忆演化四列（有效期/接管者/证据）。与 due_at 的区别——due_at 是
+      // 「这件事什么时候到期」，valid_until 是「这条记忆本身到什么时候还作数」。
+      for (const [col, ddl] of [['valid_from', 'INTEGER'], ['valid_until', 'INTEGER'], ['superseded_by', 'TEXT'], ['evidence', 'TEXT']] as const) {
+        if (!cols.has(col)) this.db.exec(`ALTER TABLE ${level} ADD COLUMN ${col} ${ddl}`)
+      }
       // 旧 UUID（不以 9 位时间前缀开头）→ 按 created_at 重写 id
       const legacy = this.p(`SELECT id FROM ${level}`).all() as Array<{ id: string }>
       for (const { id } of legacy) {
@@ -339,6 +344,10 @@ export class MemoryDb {
       due_at: row.due_at ?? null,
       path: row.path ?? null,
       ask: row.ask ?? null,
+      valid_from: row.valid_from ?? null,
+      valid_until: row.valid_until ?? null,
+      superseded_by: row.superseded_by ?? null,
+      evidence: row.evidence ?? null,
     }
     this.db
       .prepare(
@@ -347,11 +356,13 @@ export class MemoryDb {
           ${full.level === 'fact' || full.level === 'lesson' || full.level === 'rules' ? ', project' : ''}
           ${full.level === 'lesson' ? ', corrected' : ''}
           ${full.level === 'topic' ? ', goal, project' : ''}
+          , valid_from, valid_until, superseded_by, evidence
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
           ${full.level === 'project' ? ', ?, ?' : ''}
           ${full.level === 'fact' || full.level === 'lesson' || full.level === 'rules' ? ', ?' : ''}
           ${full.level === 'lesson' ? ', ?' : ''}
           ${full.level === 'topic' ? ', ?, ?' : ''}
+          , ?, ?, ?, ?
         )`,
       )
       .run(
@@ -373,6 +384,10 @@ export class MemoryDb {
         ...(full.level === 'fact' || full.level === 'lesson' || full.level === 'rules' ? [full.project] : []),
         ...(full.level === 'lesson' ? [full.corrected] : []),
         ...(full.level === 'topic' ? [full.goal, full.project] : []),
+        full.valid_from,
+        full.valid_until,
+        full.superseded_by,
+        full.evidence,
       )
     return full
   }
@@ -425,6 +440,10 @@ export class MemoryDb {
     if (patch.due_at !== undefined) push('due_at', patch.due_at)
     if (patch.path !== undefined) push('path', patch.path)
     if (patch.ask !== undefined) push('ask', patch.ask)
+    if (patch.valid_from !== undefined) push('valid_from', patch.valid_from)
+    if (patch.valid_until !== undefined) push('valid_until', patch.valid_until)
+    if (patch.superseded_by !== undefined) push('superseded_by', patch.superseded_by)
+    if (patch.evidence !== undefined) push('evidence', patch.evidence)
     if (sets.length === 0) return false
     push('updated_at', Date.now()) // 记忆时间戳 = 最后更新时间（任何 update 都刷新）
     // 短 id = 模型截断输出（findById/update 共享的前缀匹配语义）。前缀 LIKE 可能命中
@@ -488,13 +507,18 @@ export class MemoryDb {
     return out
   }
 
-  /** 可检索条目：active 全部；project.subcategory='todo' 的 stale 视为 done 参与检索。
-   *  （用户拍板：todo 过时=finish 可检索，其他类别过时不检索。） */
+  /** 可检索条目：active/candidate/contested + project.subcategory='todo' 的 stale（视为 done 参与检索）。
+   *  （用户拍板：todo 过时=finish 可检索，其他类别过时不检索。）
+   *  2026-12-08：候选人/有争议也进候选池（会被标出来，但不被当真）；有效期过了的不参与。 */
   listSearchable(level: Level): MemoryRow[] {
-    const active = this.list(level, { status: 'active' })
+    const now = Date.now()
+    const 未过期 = 'valid_until IS NULL OR valid_until > ?'
+    const active = (
+      this.p(`SELECT * FROM ${level} WHERE status IN ('active', 'candidate', 'contested') AND (${未过期}) ORDER BY created_at DESC`).all(now) as Record<string, unknown>[]
+    ).map((r) => this.fromRow(level, r))
     if (level !== 'project') return active
     const todoDone = (
-      this.p(`SELECT * FROM project WHERE status = 'stale' AND subcategory = 'todo'`).all() as Record<string, unknown>[]
+      this.p(`SELECT * FROM project WHERE status = 'stale' AND subcategory = 'todo' AND (${未过期})`).all(now) as Record<string, unknown>[]
     ).map((r) => this.fromRow('project', r))
     return [...active, ...todoDone]
   }
@@ -826,6 +850,10 @@ export class MemoryDb {
       due_at: r.due_at == null ? null : Number(r.due_at),
       path: typeof r.path === 'string' && r.path ? r.path : null,
       ask: typeof r.ask === 'string' && r.ask ? r.ask : null,
+      valid_from: r.valid_from == null ? null : Number(r.valid_from),
+      valid_until: r.valid_until == null ? null : Number(r.valid_until),
+      superseded_by: typeof r.superseded_by === 'string' && r.superseded_by ? r.superseded_by : null,
+      evidence: typeof r.evidence === 'string' && r.evidence ? r.evidence : null,
     }
   }
 }

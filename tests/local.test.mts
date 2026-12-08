@@ -15,6 +15,7 @@ import {
   trustCommandDefinition,
 } from '../src/trust.js'
 import { MemoryDb, getDb, closeAllDbs } from '../src/db.js'
+import { DatabaseSync } from 'node:sqlite'
 import { 主库行 } from '../src/store/primary.js'
 import { keywordHitScore, search, 抽实体, 衰减年龄, 遗忘权重 } from '../src/bm25.js'
 import { buildHitInjection, pushRecent, readLastSay, readLastSayAt, readRecent, setLastSay, 补本场原话 } from '../src/inject.js'
@@ -830,5 +831,60 @@ ok('多帧会话日志：中间坏帧不堵住后面的帧', () => {
   writeFileSync(文件, Buffer.concat([造帧(甲), 造帧(乙), 坏, 造帧(丁)]))
   assert.equal(解会话日志(文件), 甲 + 乙 + 丁)
 })
+
+console.log('\n记忆演化（有效期 / 接管者 / 证据）')
+{
+  const 目录 = mkdtempSync(join(tmpdir(), 'mmevo-'))
+  const 库 = new MemoryDb(join(目录, 'memory.db'))
+  const 甲 = 库.insert({ level: 'fact', content: '主人喜欢咖啡', keywords: ['咖啡'], project: '全局' })
+  ok('有效期过了的不进候选池（数据还在）', () => {
+    库.update('fact', 甲.id, { valid_until: Date.now() - 86_400_000 })
+    assert.equal(库.listSearchable('fact').length, 0)
+    assert.equal(库.findById(甲.id)?.row.content, '主人喜欢咖啡')
+  })
+  ok('有效期还没到的照常检索', () => {
+    库.update('fact', 甲.id, { valid_until: Date.now() + 86_400_000 })
+    assert.equal(库.listSearchable('fact').length, 1)
+  })
+  ok('被接管：记下 superseded_by 与证据，且不再参与检索', () => {
+    const 乙 = 库.insert({ level: 'fact', content: '最近改喝无糖', keywords: ['无糖'], project: '全局' })
+    库.update('fact', 甲.id, { status: 'superseded', superseded_by: 乙.id, evidence: '主人 12-08 说最近少喝咖啡' })
+    const 读 = 库.findById(甲.id)!.row
+    assert.equal(读.status, 'superseded')
+    assert.equal(读.superseded_by, 乙.id)
+    assert.match(读.evidence ?? '', /少喝咖啡/)
+    assert.deepEqual(库.listSearchable('fact').map((r) => r.id), [乙.id])
+  })
+  ok('candidate / contested 进候选池（可参考但不被当真）', () => {
+    const 乙 = 库.listSearchable('fact')[0]
+    库.update('fact', 乙.id, { status: 'contested' })
+    assert.equal(库.listSearchable('fact').length, 1)
+    库.update('fact', 乙.id, { status: 'rejected' })
+    assert.equal(库.listSearchable('fact').length, 0)
+  })
+  库.close()
+}
+{
+  const 目录 = mkdtempSync(join(tmpdir(), 'mmold-'))
+  const 路径 = join(目录, 'memory.db')
+  // 老库：fact 表没有演化四列，打开后应自动补列
+  const 裸 = new DatabaseSync(路径)
+  裸.exec(
+    `CREATE TABLE fact (id TEXT PRIMARY KEY, title TEXT, content TEXT NOT NULL, importance INTEGER NOT NULL DEFAULT 1,
+      keywords TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'active', source_session TEXT,
+      hit_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      last_accessed_at INTEGER, due_at INTEGER, path TEXT, ask TEXT, project TEXT)`,
+  )
+  裸.exec(`INSERT INTO fact (id, content, created_at, updated_at) VALUES ('000000000-abc', '旧库一条', 1, 1)`)
+  裸.close()
+  const 库 = new MemoryDb(路径)
+  ok('老库打开时补出演化四列，老数据照常读', () => {
+    const 行 = 库.list('fact')[0]
+    assert.equal(行.content, '旧库一条')
+    assert.equal(行.valid_until, null)
+    assert.equal(库.update('fact', '000000000-abc', { valid_until: 9_999_999_999_999 }), true)
+  })
+  库.close()
+}
 
 console.log(`\n通过 ${pass} 项`)

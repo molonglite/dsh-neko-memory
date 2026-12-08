@@ -8,7 +8,13 @@ import { fillTemplate, getPromptLang, keyedValue } from '../prompt-loader.js'
 import { registerCreatedWorkspace, trustWorkspace } from '../trust.js'
 
 export type Level = 'soul' | 'user' | 'project' | 'fact' | 'lesson' | 'topic' | 'rules'
-export type Status = 'active' | 'archived' | 'stale'
+/** 状态（2026-12-08 扩）：active/stale/archived 是旧三态，新增四态来自 Mnemosyne 的六状态模型——
+ *  区分「还没实锤」「有争议」「已被别的条目接管」「明确作废」。只有前三个进检索，
+ *  candidate/contested 可被查到但不会被当真；superseded/rejected 直接不参与。
+ *  语义分工：stale = 事情做完了/不新鲜了（保留数据）；rejected = 这条本身是错的（别再用）。 */
+export type Status = 'active' | 'stale' | 'archived' | 'candidate' | 'contested' | 'superseded' | 'rejected'
+
+export const STATUSES: readonly Status[] = ['active', 'stale', 'archived', 'candidate', 'contested', 'superseded', 'rejected']
 
 export const LEVELS: readonly Level[] = ['soul', 'user', 'project', 'fact', 'lesson', 'topic', 'rules']
 
@@ -137,6 +143,14 @@ export interface MemoryRow {
   path: string | null
   /** 问句形态：这条记忆「人会怎么问」（最多三句，换行分隔）；null=没写。 */
   ask: string | null
+  /** 从什么时候开始算数（毫秒）；null = 从 created_at 算起。 */
+  valid_from: number | null
+  /** 什么时候起不再算数；null = 没说（长期有效）。过期后不注入、不参与检索，但数据还在。 */
+  valid_until: number | null
+  /** 被哪条记忆接管（那条的 id）；status=superseded 时指向新的那条。 */
+  superseded_by: string | null
+  /** 证据：支持/推翻这条的原文或来源，一行一条。只存文本，不伪造结构化关系。 */
+  evidence: string | null
 }
 
 export interface MemoryPatch {
@@ -152,6 +166,10 @@ export interface MemoryPatch {
   due_at?: number | null
   path?: string | null
   ask?: string | null
+  valid_from?: number | null
+  valid_until?: number | null
+  superseded_by?: string | null
+  evidence?: string | null
 }
 
 /** 分类树路径归一：斜杠统一成 `/`、去掉首尾与重复斜杠、层级＞4 截断；空→null（未分类）。
@@ -182,7 +200,11 @@ export const COMMON_COLS = `
   last_accessed_at INTEGER,
   due_at INTEGER,
   path TEXT,
-  ask TEXT
+  ask TEXT,
+  valid_from INTEGER,
+  valid_until INTEGER,
+  superseded_by TEXT,
+  evidence TEXT
 `
 
 /** level → 建表语句（差异列按层特化）。表名来自 LEVELS 枚举，不拼外部输入。 */
