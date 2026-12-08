@@ -18,6 +18,9 @@ import { 抽到期日 } from '../timeparse.js'
 import { 搜块 } from '../chunks.js'
 import { T, L, refuseOrThrow, describeArg, normalizeKeywords, coerceNumber, coerceBoolean, filterSearchable, workspaceOf, sessionIdOf, extractKeywords, similarity, DEDUP_THRESHOLD } from './shared.js'
 
+/** 会话日志解码缓存：按「文件路径 + mtime + size」记住，避免每次翻都重解上万帧。 */
+let 会话缓存: { 键: string; 行们: { seq: number; 谁: string; 文: string }[] } | null = null
+
 export function recallTool(): ToolDefinition {
   return {
     name: 'memory_recall',
