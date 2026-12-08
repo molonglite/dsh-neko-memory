@@ -11,7 +11,7 @@
 
 > 中文名：**猫猫记忆**（英文名与 npm 包名保持 `neko-memory`）。GitHub 上另有一个同名项目 [`tonyfvc2/neko-memory`](https://github.com/tonyfvc2/neko-memory)（给 Google Antigravity 做的），与本插件无关。
 
-当前版本 **1.0.0** ｜ 版本变更见 [CHANGELOG.md](CHANGELOG.md) ｜ 兼容 **dsh 0.1.5 ~ 0.2.2**
+[![最新发布](https://img.shields.io/github/v/release/molonglite/dsh-neko-memory?label=%E6%9C%80%E6%96%B0%E5%8F%91%E5%B8%83&color=blue)](https://github.com/molonglite/dsh-neko-memory/releases/latest) ｜ 版本变更见 [CHANGELOG.md](CHANGELOG.md) ｜ 兼容 **dsh 0.1.5 ~ 0.2.2**
 
 ## ✨ 功能特性
 

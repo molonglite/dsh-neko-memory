@@ -11,7 +11,7 @@ Cross-session memory for [DeepSeek Harness](https://github.com/deepseek-ai/deeps
 
 > Chinese name: **猫猫记忆** (catgirl memory). The English name and npm package stay `neko-memory`. This plugin is for DeepSeek Harness and is unrelated to the same-named project [`tonyfvc2/neko-memory`](https://github.com/tonyfvc2/neko-memory), which targets Google Antigravity.
 
-Version **0.2.0** ｜ Changelog: [CHANGELOG.md](CHANGELOG.md) ｜ Supports **dsh 0.1.5**
+[![Latest release](https://img.shields.io/github/v/release/molonglite/dsh-neko-memory?label=latest&color=blue)](https://github.com/molonglite/dsh-neko-memory/releases/latest) ｜ Changelog: [CHANGELOG.md](CHANGELOG.md) ｜ Supports **dsh 0.1.5**
 
 ## ✨ Features
 
