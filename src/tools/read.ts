@@ -61,7 +61,7 @@ export function readTool(dir: string): ToolDefinition {
               type: 'object',
               additionalProperties: false,
               required: ['action', 'at'],
-              properties: { action: { type: 'string' }, session: { type: 'string' }, at: { type: 'number' } },
+              properties: { action: { type: 'string' }, session: { type: 'string' }, at: { type: 'number' }, before: { type: 'string' } },
             },
             description: '改动历史（新→旧）：哪次动作、哪个会话、什么时候',
           },
