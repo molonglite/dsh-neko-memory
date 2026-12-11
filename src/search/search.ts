@@ -40,7 +40,10 @@ export function search(query: string, docs: Doc[], opts: SearchOptions = {}): Ra
         }
       } else {
         const top2 = Math.max(...raw2) || 1
-        for (let i = 0; i < raw.length; i++) raw[i] += 0.25 * (raw2[i] / top2) * Math.max(...raw)
+        // 基准分必须在循环外算一次：循环里边加边取 max 会让后面的文档吃到前面加过的分，
+        // 排名就跟着 docs 顺序变（Codex 2026-12-11 抓到，同时还是 O(N²)）。
+        const 基准 = Math.max(...raw)
+        for (let i = 0; i < raw.length; i++) raw[i] += 0.25 * (raw2[i] / top2) * 基准
       }
     }
   }

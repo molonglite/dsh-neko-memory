@@ -218,6 +218,40 @@ export function 读最近一周(
   }
 }
 
+/** 最近 N 天被自动衰减标成 stale 的条目（周回顾用）：自动判定偶尔误伤，
+ *  知识型和重要的条目被退出检索前值得先看一眼。2026-12-09 采纳主人转达的千问建议。 */
+export function 读最近一周stale(
+  db: { list(level: string, opts?: { status?: string }): Array<{ level?: string; title?: string | null; content?: string; importance?: number; project?: string | null; updated_at: number }> },
+  T: number,
+  条数 = 20,
+  天数 = 7,
+): string {
+  try {
+    const since = T - 天数 * 24 * 3600 * 1000
+    const rows: Array<{ level: string; r: { title?: string | null; content?: string; importance?: number; project?: string | null; updated_at: number } }> = []
+    for (const level of ['fact', 'lesson', 'topic', 'rules', 'user', 'soul', 'project']) {
+      for (const r of db.list(level, { status: 'stale' })) {
+        // 只报可能误伤的：知识型条目，或者重要度高的。流水快照退了是正常的，不占位置。
+        if (r.updated_at < since) continue
+        if (level !== 'fact' && level !== 'lesson' && (r.importance ?? 1) < 3) continue
+        rows.push({ level, r })
+      }
+    }
+    if (rows.length === 0) return ''
+    rows.sort((a, b) => b.r.updated_at - a.r.updated_at)
+    return rows
+      .slice(0, 条数)
+      .map(({ level, r }) => {
+        const 文 = String(r.title || r.content || '').replace(/\s+/g, ' ').slice(0, 80)
+        const 项目 = r.project ? `[${r.project}]` : ''
+        return `- ${formatTime(r.updated_at)} ${level} imp=${r.importance ?? 1}${项目} ${文}`
+      })
+      .join('\n')
+  } catch {
+    return ''
+  }
+}
+
 /** 构造一轮 dream 指令消息（各轮共用头部：封存时间戳 + 时间戳规则）。 */
 export function buildDreamMessage(
   db: ReturnType<typeof getDb>,
@@ -269,6 +303,11 @@ export function buildDreamMessage(
       const 一周 = 读最近一周(db, T)
       if (一周) {
         lines.push('', '【这一周】七天里新增或改过的记忆（只给标题，细节用 memory_search 查）：', 一周)
+      }
+      // stale 回看（2026-12-09）：自动衰减偶尔误伤，周回顾时把可疑的列出来复核。
+      const 退回的 = 读最近一周stale(db, T)
+      if (退回的) {
+        lines.push('', '【这周被标 stale 的】自动衰减偶尔误判，逐条看一眼，该恢复的用 memory_update 改回 active：', 退回的)
       }
     }
   }

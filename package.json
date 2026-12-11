@@ -1,6 +1,6 @@
-﻿{
+{
   "name": "neko-memory",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Cross-session project memory for DeepSeek Harness (fork of neko-memory): seven-layer SQLite memory, first-turn snapshot injection, per-message keyword hits, workspace memory trust gate, write-time secret scrubbing, edit-history audit, and idle dream consolidation.",
   "keywords": [
     "deepseek-harness",
@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "@deepseek-ai/dsh-llm": "*"
+    "@deepseek-ai/dsh-llm": "^0.0.1-rc.1"
   },
   "scripts": {
     "build": "node build.mjs",

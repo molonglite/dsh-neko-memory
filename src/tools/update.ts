@@ -15,6 +15,7 @@ import { buildProjectSectionText, buildProjectBriefText, markProjectQueried, mar
 import { mergeHits, scrubSecrets, scrubSummary, type ScrubHit } from '../scrub.js'
 import { 核对引号 } from '../quotes.js'
 import { 抽到期日 } from '../timeparse.js'
+import { 决定情绪, 编码情绪, 解析情绪值, 情绪方向 } from '../emotion.js'
 import { 搜块 } from '../chunks.js'
 import { T, L, refuseOrThrow, describeArg, normalizeKeywords, coerceNumber, coerceBoolean, filterSearchable, workspaceOf, sessionIdOf, extractKeywords, similarity, DEDUP_THRESHOLD } from './shared.js'
 
@@ -71,6 +72,16 @@ export function updateTool(dir: string): ToolDefinition {
           type: 'string',
           description: '补/改问句形态（这条记忆「人会怎么问」）。传空字符串清空。',
         },
+        emotion: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['mood'],
+          description: '改这条记忆当时的心情（可选）。给了就按方向+强度存，覆盖原来抽出来的。只改心情、不动正文也可以用。',
+          properties: {
+            mood: { type: 'string', enum: [...情绪方向], description: '方向：calm 平静 / happy 开心 / curious 好奇 / focused 专注 / tired 累 / annoyed 烦 / down 低落 / lonely 想人 / soft 心软 / sulk 生闷气' },
+            strength: { type: 'integer', minimum: 1, maximum: 3, default: 2, description: '深浅：1 有点、2 比较、3 特别' },
+          },
+        },
       },
     },
     output: {
@@ -103,7 +114,7 @@ export function updateTool(dir: string): ToolDefinition {
     },
     async execute(args: unknown, exec: ToolRunContext) {
       refuseOrThrow('write', exec)
-      const parsed = args as { id?: unknown; content?: unknown; status?: unknown; importance?: unknown; goal?: unknown; project?: unknown; keywords?: unknown; path?: unknown; ask?: unknown; valid_until?: unknown; valid_from?: unknown; superseded_by?: unknown; evidence?: unknown }
+      const parsed = args as { id?: unknown; content?: unknown; status?: unknown; importance?: unknown; goal?: unknown; project?: unknown; keywords?: unknown; path?: unknown; ask?: unknown; valid_until?: unknown; valid_from?: unknown; superseded_by?: unknown; evidence?: unknown; emotion?: unknown }
       const id = typeof parsed.id === 'string' ? parsed.id.trim() : ''
       if (!id) throw new Error('memory_update: id 不能为空')
       const workspace = workspaceOf(exec)
@@ -129,7 +140,15 @@ export function updateTool(dir: string): ToolDefinition {
         updateHits.push(...r.hits)
         return r.text
       }
-      if (typeof parsed.content === 'string' && parsed.content.trim()) patch.content = scrubbedText(parsed.content.trim())
+      const 指定情绪 = 解析情绪值(parsed.emotion)
+      if (typeof parsed.content === 'string' && parsed.content.trim()) {
+        patch.content = scrubbedText(parsed.content.trim())
+        // 正文换了，心情索引跟着换（2026-12-10）：显式 emotion 优先，其次正文末尾〔心情〕，都没有就置空。
+        patch.emotion = 决定情绪(parsed.emotion, patch.content)
+      } else if (指定情绪) {
+        // 只改心情、不动正文。
+        patch.emotion = 编码情绪(指定情绪)
+      }
       if (typeof parsed.status === 'string' && STATUSES.includes(parsed.status as Status)) patch.status = parsed.status as MemoryPatch['status']
       const importanceRaw = coerceNumber(parsed.importance)
       if (importanceRaw !== undefined) patch.importance = Math.round(importanceRaw)

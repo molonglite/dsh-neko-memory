@@ -267,7 +267,7 @@ export class MemoryDb {
       }
       // 2026-12-08：记忆演化四列（有效期/接管者/证据）。与 due_at 的区别——due_at 是
       // 「这件事什么时候到期」，valid_until 是「这条记忆本身到什么时候还作数」。
-      for (const [col, ddl] of [['valid_from', 'INTEGER'], ['valid_until', 'INTEGER'], ['superseded_by', 'TEXT'], ['evidence', 'TEXT']] as const) {
+      for (const [col, ddl] of [['valid_from', 'INTEGER'], ['valid_until', 'INTEGER'], ['superseded_by', 'TEXT'], ['evidence', 'TEXT'], ['emotion', 'TEXT']] as const) {
         if (!cols.has(col)) this.db.exec(`ALTER TABLE ${level} ADD COLUMN ${col} ${ddl}`)
       }
       // 旧 UUID（不以 9 位时间前缀开头）→ 按 created_at 重写 id
@@ -348,6 +348,7 @@ export class MemoryDb {
       valid_until: row.valid_until ?? null,
       superseded_by: row.superseded_by ?? null,
       evidence: row.evidence ?? null,
+      emotion: row.emotion ?? null,
     }
     this.db
       .prepare(
@@ -356,13 +357,13 @@ export class MemoryDb {
           ${full.level === 'fact' || full.level === 'lesson' || full.level === 'rules' ? ', project' : ''}
           ${full.level === 'lesson' ? ', corrected' : ''}
           ${full.level === 'topic' ? ', goal, project' : ''}
-          , valid_from, valid_until, superseded_by, evidence
+          , valid_from, valid_until, superseded_by, evidence, emotion
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
           ${full.level === 'project' ? ', ?, ?' : ''}
           ${full.level === 'fact' || full.level === 'lesson' || full.level === 'rules' ? ', ?' : ''}
           ${full.level === 'lesson' ? ', ?' : ''}
           ${full.level === 'topic' ? ', ?, ?' : ''}
-          , ?, ?, ?, ?
+          , ?, ?, ?, ?, ?
         )`,
       )
       .run(
@@ -388,6 +389,7 @@ export class MemoryDb {
         full.valid_until,
         full.superseded_by,
         full.evidence,
+        full.emotion,
       )
     return full
   }
@@ -444,6 +446,7 @@ export class MemoryDb {
     if (patch.valid_until !== undefined) push('valid_until', patch.valid_until)
     if (patch.superseded_by !== undefined) push('superseded_by', patch.superseded_by)
     if (patch.evidence !== undefined) push('evidence', patch.evidence)
+    if (patch.emotion !== undefined) push('emotion', patch.emotion)
     if (sets.length === 0) return false
     push('updated_at', Date.now()) // 记忆时间戳 = 最后更新时间（任何 update 都刷新）
     // 短 id = 模型截断输出（findById/update 共享的前缀匹配语义）。前缀 LIKE 可能命中
@@ -854,6 +857,7 @@ export class MemoryDb {
       valid_until: r.valid_until == null ? null : Number(r.valid_until),
       superseded_by: typeof r.superseded_by === 'string' && r.superseded_by ? r.superseded_by : null,
       evidence: typeof r.evidence === 'string' && r.evidence ? r.evidence : null,
+      emotion: typeof r.emotion === 'string' && r.emotion ? r.emotion : null,
     }
   }
 }

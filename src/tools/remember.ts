@@ -15,6 +15,7 @@ import { buildProjectSectionText, buildProjectBriefText, markProjectQueried, mar
 import { mergeHits, scrubSecrets, scrubSummary, type ScrubHit } from '../scrub.js'
 import { 核对引号 } from '../quotes.js'
 import { 抽到期日 } from '../timeparse.js'
+import { 决定情绪, 情绪方向 } from '../emotion.js'
 import { 搜块 } from '../chunks.js'
 import { T, L, refuseOrThrow, describeArg, normalizeKeywords, coerceNumber, coerceBoolean, filterSearchable, workspaceOf, sessionIdOf, extractKeywords, similarity, DEDUP_THRESHOLD } from './shared.js'
 
@@ -47,6 +48,16 @@ export function rememberTool(dir: string): ToolDefinition {
         ask: {
           type: 'string',
           description: '问句形态：这条记忆「人会怎么问」（1~3 句，换行分隔），例如「备份留几天」「哪个文件管插件加载」。用户提问多用疑问句的词，正文是陈述句，两边天然对不上；写了这一项，检索多一份索引。很短，不要复述整条。',
+        },
+        emotion: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['mood'],
+          description: '这条记忆当时的心情（可选）。给了就按方向+强度存，"有点不开心" = {mood:"down",strength:1}，"比较不开心" = {mood:"down",strength:2}。不参与检索打分，只决定检索时同心情的条目排多前。也可以继续在正文末尾写〔心情：…〕，两种都认。',
+          properties: {
+            mood: { type: 'string', enum: [...情绪方向], description: '方向：calm 平静 / happy 开心 / curious 好奇 / focused 专注 / tired 累 / annoyed 烦 / down 低落 / lonely 想人 / soft 心软 / sulk 生闷气' },
+            strength: { type: 'integer', minimum: 1, maximum: 3, default: 2, description: '深浅：1 有点、2 比较、3 特别' },
+          },
         },
       },
     },
@@ -91,7 +102,7 @@ export function rememberTool(dir: string): ToolDefinition {
     },
     async execute(args: unknown, exec: ToolRunContext) {
       refuseOrThrow('write', exec)
-      const parsed = args as { content?: unknown; level?: unknown; project?: unknown; subcategory?: unknown; goal?: unknown; importance?: unknown; corrected?: unknown; keywords?: unknown; path?: unknown; ask?: unknown }
+      const parsed = args as { content?: unknown; level?: unknown; project?: unknown; subcategory?: unknown; goal?: unknown; importance?: unknown; corrected?: unknown; keywords?: unknown; path?: unknown; ask?: unknown; emotion?: unknown }
       const rawContent = typeof parsed.content === 'string' ? parsed.content.trim() : ''
       // 写入期凭据脱敏（本地增强）：落库前把 sk-/ghp_/AKIA/私钥块/口令赋值换掉，
       // 其余照常记录。这里是**真闸门**，不是上游 privacy 那句 prompt 提示。
@@ -137,6 +148,9 @@ export function rememberTool(dir: string): ToolDefinition {
       // 引号核对（2026-11-24，借 BV1hQsg6yET4 第一道关）：content 里带引号的原话，回 src
       // 那场会话里查是谁说的；只在「我」那边出现、主人没说过 → 给一条警告，不拦写入。
       const 引号 = 核对引号(content)
+      // 心情索引（2026-12-10）：显式给了 emotion 就按方向+强度存（`down:2`），
+      // 没给才回退到正文末尾抽〔心情：…〕。结构化之后，程度不用再从句子猜。
+      const emotion = 决定情绪(parsed.emotion, content)
       const quoteWarning = 引号.疑点.length
         ? `⚠️ 引号里这句只在你自己说过的话里找到，确认不是主人说的：${引号.疑点.map((q) => `「${q.句.slice(0, 40)}${q.句.length > 40 ? '…' : ''}」`).join('、')}`
         : undefined
@@ -168,6 +182,7 @@ export function rememberTool(dir: string): ToolDefinition {
         if (level === 'lesson' && corrected) patch.corrected = 1
         if (path) patch.path = path
         if (ask) patch.ask = ask
+        patch.emotion = emotion // 正文换了，心情索引跟着换（没写心情就是 null）
         patch.keywords = keywords // 显式关键词才覆盖合并目标（能走到这里说明关键词非空）
         db.update(level, merged.id, patch)
         db.logEdit(level, merged.id, 'merge', source_session, merged.content)
@@ -203,6 +218,7 @@ export function rememberTool(dir: string): ToolDefinition {
         path,
         due_at: 到期.length ? 到期[0].at : null,
         ask,
+        emotion,
       })
       db.logEdit(level, row.id, 'remember', source_session)
       // 写痕迹（v0.23.0）：新建落库记入 written——压缩重注入第三块回放本会话写过的记忆。

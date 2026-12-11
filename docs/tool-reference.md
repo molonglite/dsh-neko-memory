@@ -37,6 +37,7 @@ The seven memory tools neko-memory registers, with every parameter and return va
 | `subcategory` | enum | — | Only honoured when `level=project`: `overview` / `structure` / `decisions` / `quotes` / `ops` / `todo` |
 | `goal` | string | — | Goal sentence (used by the `topic` layer) |
 | `corrected` | boolean | `false` | Whether this is a correction-type memory |
+| `emotion` | object | — | Optional. `{mood, strength}`: `mood` is one of `calm`/`happy`/`curious`/`focused`/`tired`/`annoyed`/`down`/`lonely`/`soft`/`sulk`, `strength` is `1`–`3`. Stored in its own column, **never in keywords, never in BM25**; without it the 「〔心情：…〕」 tag at the end of the content is used (strength unknown) |
 
 **Returns**: `ok` / `id` / `level` / `merged` (whether it merged into an existing entry) / `keywords` / `project`.
 
@@ -47,6 +48,8 @@ The seven memory tools neko-memory registers, with every parameter and return va
 ## `memory_search` — search
 
 BM25 × recency weight. Default `k=10`, selected as **the top 5 by relevance (seen entries and entries created in this session are *not* excluded) + 5 more filled from further down the ranking while skipping already-seen entries**, ordered by memory timestamp.
+
+Emotion is only a secondary sort: entries carrying an `emotion` in the same direction as the current mood rank higher among candidates, and within that, closer strength first; **BM25 scores are untouched**.
 
 | Parameter | Type | Default | Notes |
 |---|---|---|---|
@@ -115,6 +118,7 @@ Returns that entry's complete metadata (keywords / status / importance / goal / 
 | `goal` | string | Goal sentence |
 | `project` | string | Project attribution |
 | `keywords` | string[] | Manually correct keywords |
+| `emotion` | object | Rewrite the mood: `{mood, strength}`, same shape as `memory_remember` |
 
 > `updated_at` (the memory timestamp) is refreshed by `memory_update` or by dream stamping; every displayed timestamp is `updated_at`.
 

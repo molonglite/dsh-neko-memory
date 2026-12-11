@@ -17,6 +17,7 @@ import { buildProjectSectionText, buildProjectBriefText, markProjectQueried, mar
 import { mergeHits, scrubSecrets, scrubSummary, type ScrubHit } from '../scrub.js'
 import { 核对引号 } from '../quotes.js'
 import { 抽到期日 } from '../timeparse.js'
+import { 当前情绪, 心情差 } from '../emotion.js'
 import { 搜块 } from '../chunks.js'
 import { T, L, refuseOrThrow, describeArg, normalizeKeywords, coerceNumber, coerceBoolean, filterSearchable, workspaceOf, sessionIdOf, extractKeywords, similarity, DEDUP_THRESHOLD } from './shared.js'
 
@@ -48,6 +49,23 @@ export function searchTool(dir: string): ToolDefinition {
         required: ['note', 'hits'],
         properties: {
           note: { type: 'string', description: T('memory_search.out.note') },
+          related: {
+            type: 'array',
+            description: '可能相关：和命中条目内容高相似的记忆（一条记忆常常只是桥，另一头没上榜），不占名次',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['id', 'level', 'content', 'shared', 'relatedTo'],
+              properties: {
+                id: { type: 'string' },
+                level: { type: 'string' },
+                title: { type: 'string' },
+                content: { type: 'string' },
+                shared: { type: 'array', items: { type: 'string' }, description: '它和 relatedTo 那条共享的关键词（同一个楼号/店号/版本号算强连接）' },
+                relatedTo: { type: 'string', description: '它跟哪条命中相关（那条的 id）' },
+              },
+            },
+          },
           chunks: {
             type: 'array',
             description: '往期会话的原文片段（原话块）：记忆是压过的摘要，这里给原话',
@@ -99,7 +117,7 @@ export function searchTool(dir: string): ToolDefinition {
         },
       },
       render: (_args, value) => {
-        const v = value as { note?: string; hits?: Array<{ id?: string; level?: string; content?: string; keywords?: unknown; project?: string | null; updated_at?: number | null }>; chunks?: Array<{ session?: string; at?: number; text?: string }> }
+        const v = value as { note?: string; hits?: Array<{ id?: string; level?: string; content?: string; keywords?: unknown; project?: string | null; updated_at?: number | null }>; related?: Array<{ id?: string; level?: string; content?: string; shared?: unknown; relatedTo?: string }>; chunks?: Array<{ session?: string; at?: number; text?: string }> }
         const lines = [String(v.note ?? '')]
         for (const h of v.hits ?? []) {
           // 检索元数据视图：归属 + id + 相对时间 + 关键词（无关键词回退原文开头）；原文内容不显示。
@@ -117,6 +135,12 @@ export function searchTool(dir: string): ToolDefinition {
           // 原文里常有一堆空行（我回话时一行一句），显示前压一压，别占版面
           const 文 = String(c.text ?? '').replace(/\n{2,}/g, '\n').slice(0, 220)
           lines.push(`〔原话 ${日} · ${短}〕${文}`)
+        }
+        // 关联条目（2026-12-09 主人要的）：命中一条常常只是「桥」，另一头在库里但没上榜。
+        for (const r of v.related ?? []) {
+          const 文 = String(r.content ?? '').replace(/\s+/g, ' ').slice(0, 90)
+          const 共 = Array.isArray(r.shared) ? r.shared.join(', ') : ''
+          lines.push(`  〔关联→${String(r.relatedTo ?? '').slice(0, 8)}〕[${String(r.level ?? '')}] [${String(r.id ?? '')}] 共同：${共}：${文}`)
         }
         return lines.map((t) => ({ type: 'text' as const, text: t }))
       },
@@ -206,7 +230,56 @@ export function searchTool(dir: string): ToolDefinition {
       for (const h of hits) db.bumpHit(h.level as Level, h.id)
       markSearched(workspace, sessionId ?? 'unknown', hits.map((h) => h.id), dir)
       // 按记忆时间戳（updated_at）重排：旧→新；null 视为最旧（从未封存/更新）。
-      const reordered = [...hits].sort((a, b) => (a.updated_at ?? 0) - (b.updated_at ?? 0))
+      // 心情对得上的先露头（2026-12-10）：emotion 跟当前心情同向的排最前，同向里强度越贴越靠前。
+      // 只改顺序，不动分数；只看 emotion 列——不去正文里补抽（正文里引用的格式示例会误判，
+      // 且主人 2026-12-10 说过老的不用补）。
+      const 此刻心情 = 当前情绪()
+      const 心情距 = new Map<string, number>()
+      for (const h of hits) {
+        const d = 心情差(byId.get(h.id)?.emotion ?? null, 此刻心情)
+        if (d != null) 心情距.set(h.id, d)
+      }
+      const reordered = [...hits].sort((a, b) => {
+        const ea = 心情距.get(a.id)
+        const eb = 心情距.get(b.id)
+        const ga = ea === undefined ? 1 : 0
+        const gb = eb === undefined ? 1 : 0
+        if (ga !== gb) return ga - gb
+        if (ea !== undefined && eb !== undefined && ea !== eb) return ea - eb
+        return (a.updated_at ?? 0) - (b.updated_at ?? 0)
+      })
+      // 关联条目（2026-12-09 主人要的）：命中一条常常只是「桥」，它连着的那头在库里却没上榜。
+      // 不用内容相似度——实测中文短条目余弦互相普遍 <0.13，阈值分不开；改用「共享关键词」：
+      // 同一个楼号/店号/版本号 = 连着同一个点。含数字或英文的词算硬连接（纯日期不算），
+      // 没有硬词时要至少共享 2 个词才带出来。
+      const 关联: Array<{ id: string; level: string; title: string | null; content: string; shared: string[]; relatedTo: string }> = []
+      const 已取 = new Set(hits.map((h) => h.id))
+      // 只排「自己已经过期」的（valid_until 到点了）：旧记忆如果有强连接就留着，
+      // 它可能到现在还作数；作不作数看有效期，不看新旧（2026-12-09 主人定的口径）。
+      const 现在 = Date.now()
+      const 纯日期 = /^\d{4}-\d{1,2}-\d{1,2}$/
+      const 是硬词 = (k: string): boolean => !纯日期.test(k) && (/\d/.test(k) || /[a-z]{3,}/.test(k))
+      for (const h of reordered.slice(0, 2)) {
+        const hk = new Set((byId.get(h.id)?.keywords ?? []).map((k) => k.toLowerCase()))
+        if (hk.size === 0) continue
+        const cands: Array<{ row: MemoryRow; shared: string[]; score: number }> = []
+        for (const r of filtered) {
+          if (已取.has(r.id)) continue
+          if (r.valid_until != null && r.valid_until <= 现在) continue
+          const shared = (r.keywords ?? []).map((k) => k.toLowerCase()).filter((k) => hk.has(k))
+          if (shared.length === 0) continue
+          const hard = shared.filter(是硬词)
+          if (hard.length === 0 && shared.length < 2) continue
+          cands.push({ row: r, shared, score: hard.length * 2 + shared.length })
+        }
+        cands.sort((a, b) => b.score - a.score)
+        for (const c of cands) {
+          已取.add(c.row.id)
+          关联.push({ id: c.row.id, level: c.row.level, title: c.row.title, content: c.row.content, shared: c.shared, relatedTo: h.id })
+          if (关联.length >= 5) break
+        }
+          if (关联.length >= 5) break
+      }
       // 原话块（2026-11-25）：记忆条目是压过的摘要，原文在 chunks 表里。
       // 只认往期会话（本场用 memory_recall 翻，免得跟眼前这段重复）；默认开，可传 chunks:false 关掉。
       const 原话 = parsed.chunks === false
@@ -215,6 +288,14 @@ export function searchTool(dir: string): ToolDefinition {
       perf(`memory_search ${Date.now() - t0}ms hits=${hits.length} chunks=${原话.length}`)
       return {
         note: '如果冲突，以最新的为准。时间戳较旧的条目可作为事情发展过程的参考。如果你确实需要更多细节，可以直接去聊天记录里搜索相关关键词。',
+        related: 关联.map((r) => ({
+          id: r.id,
+          level: r.level,
+          title: r.title ?? '',
+          content: contentMax > 0 ? r.content.slice(0, contentMax) : r.content,
+          shared: r.shared,
+          relatedTo: r.relatedTo,
+        })),
         chunks: 原话.map((c) => ({
           session: c.session,
           at: c.at,

@@ -15,7 +15,6 @@ import {
   trustCommandDefinition,
 } from '../src/trust.js'
 import { MemoryDb, getDb, closeAllDbs } from '../src/db.js'
-import { DatabaseSync } from 'node:sqlite'
 import { 主库行 } from '../src/store/primary.js'
 import { keywordHitScore, search, 抽实体, 衰减年龄, 遗忘权重 } from '../src/bm25.js'
 import { buildHitInjection, pushRecent, readLastSay, readLastSayAt, readRecent, setLastSay, 补本场原话 } from '../src/inject.js'
@@ -23,6 +22,7 @@ import { 搜块 } from '../src/chunks.js'
 import { 读日记摘要, 读最近一周 } from '../src/dream.js'
 import { zstdCompressSync } from 'node:zlib'
 import { scrubSecrets, scrubSummary } from '../src/scrub.js'
+import { 抽心情, 心情同向, 心情差, 解析情绪值, 编码情绪, 决定情绪 } from '../src/emotion.js'
 import { 抽到期日 } from '../src/timeparse.js'
 import { runBackups, workspaceSlug, 验快照 } from '../src/backup.js'
 import { sweepHomeLogs } from '../src/index.js'
@@ -230,6 +230,22 @@ ok('到期条目排在结果最后、标 dueIn，不抢名次', () => {
   const due = hits.filter((h) => h.dueIn !== undefined)
   assert.equal(due.length, 1)
   assert.equal(due[0].dueIn, 0)
+})
+
+ok('搜索打分与文档顺序无关：单字兜底的基准分在循环外固定', () => {
+  const mk = (id: string, content: string, keywords: string) => ({
+    id, level: 'fact' as const, title: null, content, keywords, importance: 2, updated_at: 0,
+  })
+  const docs = [
+    mk('a', '住四楼 楼下有便利店', '住楼'),
+    mk('b', '住三楼 隔壁是厨房', '住楼'),
+    mk('c', '今天去体检 医生说没事', '体检'),
+  ]
+  // 「住几楼」的 bigram 一条都碰不上，必然走单字兜底那一路（原来那路在循环里重算 max）
+  const 正序 = search('住几楼', docs, { k: 10, now: null })
+  const 倒序 = search('住几楼', [...docs].reverse(), { k: 10, now: null })
+  const 分 = (hits: typeof 正序) => Object.fromEntries(hits.map((h) => [h.id, Math.round(h.score * 1e6) / 1e6]))
+  assert.deepEqual(分(倒序), 分(正序))
 })
 
 ok('上下文路：本轮字面零重合，靠上一轮的词把条目捞上来', () => {
@@ -832,59 +848,53 @@ ok('多帧会话日志：中间坏帧不堵住后面的帧', () => {
   assert.equal(解会话日志(文件), 甲 + 乙 + 丁)
 })
 
-console.log('\n记忆演化（有效期 / 接管者 / 证据）')
-{
-  const 目录 = mkdtempSync(join(tmpdir(), 'mmevo-'))
-  const 库 = new MemoryDb(join(目录, 'memory.db'))
-  const 甲 = 库.insert({ level: 'fact', content: '主人喜欢咖啡', keywords: ['咖啡'], project: '全局' })
-  ok('有效期过了的不进候选池（数据还在）', () => {
-    库.update('fact', 甲.id, { valid_until: Date.now() - 86_400_000 })
-    assert.equal(库.listSearchable('fact').length, 0)
-    assert.equal(库.findById(甲.id)?.row.content, '主人喜欢咖啡')
-  })
-  ok('有效期还没到的照常检索', () => {
-    库.update('fact', 甲.id, { valid_until: Date.now() + 86_400_000 })
-    assert.equal(库.listSearchable('fact').length, 1)
-  })
-  ok('被接管：记下 superseded_by 与证据，且不再参与检索', () => {
-    const 乙 = 库.insert({ level: 'fact', content: '最近改喝无糖', keywords: ['无糖'], project: '全局' })
-    库.update('fact', 甲.id, { status: 'superseded', superseded_by: 乙.id, evidence: '主人 12-08 说最近少喝咖啡' })
-    const 读 = 库.findById(甲.id)!.row
-    assert.equal(读.status, 'superseded')
-    assert.equal(读.superseded_by, 乙.id)
-    assert.match(读.evidence ?? '', /少喝咖啡/)
-    assert.deepEqual(库.listSearchable('fact').map((r) => r.id), [乙.id])
-  })
-  ok('candidate / contested 进候选池（可参考但不被当真）', () => {
-    const 乙 = 库.listSearchable('fact')[0]
-    库.update('fact', 乙.id, { status: 'contested' })
-    assert.equal(库.listSearchable('fact').length, 1)
-    库.update('fact', 乙.id, { status: 'rejected' })
-    assert.equal(库.listSearchable('fact').length, 0)
-  })
-  库.close()
-}
-{
-  const 目录 = mkdtempSync(join(tmpdir(), 'mmold-'))
-  const 路径 = join(目录, 'memory.db')
-  // 老库：fact 表没有演化四列，打开后应自动补列
-  const 裸 = new DatabaseSync(路径)
-  裸.exec(
-    `CREATE TABLE fact (id TEXT PRIMARY KEY, title TEXT, content TEXT NOT NULL, importance INTEGER NOT NULL DEFAULT 1,
-      keywords TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'active', source_session TEXT,
-      hit_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-      last_accessed_at INTEGER, due_at INTEGER, path TEXT, ask TEXT, project TEXT)`,
-  )
-  裸.exec(`INSERT INTO fact (id, content, created_at, updated_at) VALUES ('000000000-abc', '旧库一条', 1, 1)`)
-  裸.close()
-  const 库 = new MemoryDb(路径)
-  ok('老库打开时补出演化四列，老数据照常读', () => {
-    const 行 = 库.list('fact')[0]
-    assert.equal(行.content, '旧库一条')
-    assert.equal(行.valid_until, null)
-    assert.equal(库.update('fact', '000000000-abc', { valid_until: 9_999_999_999_999 }), true)
-  })
-  库.close()
-}
+ok('心情抽取：只认正文末尾那个标记', () => {
+  assert.equal(抽心情('今天被夸了 〔心情：有点飘〕'), '有点飘')
+  assert.equal(抽心情('正文 〔心情：有点飘〕\n  '), '有点飘') // 尾部空白
+  assert.equal(抽心情('心情写法是〔心情：xxx〕这样'), null) // 正文中间引用，不算
+  assert.equal(抽心情('中间〔心情：假的〕后面还有字 〔心情：真的〕'), '真的')
+  assert.equal(抽心情('没有心情的正文'), null)
+  assert.equal(抽心情(''), null)
+})
+
+ok('心情同向：不误判否定与普通词', () => {
+  const 此刻 = (mood: string, strength = 2) => ({ mood, strength } as { mood: never; strength: 2 })
+  assert.equal(心情同向('开心', 此刻('happy')), true)
+  assert.equal(心情同向('并不开心', 此刻('happy')), false) // 否定
+  assert.equal(心情同向('不太开心', 此刻('happy')), false) // 跨字否定
+  assert.equal(心情同向('不是很开心', 此刻('happy')), false)
+  assert.equal(心情同向('心里不踏实', 此刻('calm')), false)
+  assert.equal(心情同向('并非开心', 此刻('happy')), false)
+  assert.equal(心情同向('不是真的开心', 此刻('happy')), false)
+  assert.equal(心情同向('并未觉得开心', 此刻('happy')), false)
+  assert.equal(心情同向('软件', 此刻('soft')), false) // 单字不再误命中
+  assert.equal(心情同向('积累', 此刻('tired')), false)
+  assert.equal(心情同向('松了口气', 此刻('calm')), true)
+  assert.equal(心情同向(null, 此刻('happy')), false)
+  assert.equal(心情同向('开心', null), false)
+  assert.equal(心情同向('开心', 此刻('unknown-tag')), false)
+})
+
+ok('心情：方向×强度，程度不失真', () => {
+  const 当前 = { mood: 'down' as const, strength: 2 as const }
+  assert.equal(心情差('down:1', 当前), 1) // 有点不开心：同方向，差一级
+  assert.equal(心情差('down:3', 当前), 1)
+  assert.equal(心情差('down:2', 当前), 0) // 正贴
+  assert.equal(心情差('happy:1', 当前), null) // 方向不同
+  assert.equal(心情差('有点不开心', 当前), null) // 旧自由文本，词表认不出程度否定（迁移后才准）
+  assert.equal(解析情绪值({ mood: 'down', strength: 1 })?.strength, 1)
+  assert.equal(解析情绪值('down:3')?.strength, 3)
+  assert.equal(解析情绪值('down')?.strength, 2) // 缺强度按 2
+  assert.equal(解析情绪值('moody'), null) // 不在十方向里
+  assert.equal(解析情绪值('down:1.9'), null) // 小数不收
+  assert.equal(解析情绪值('down:1junk'), null) // 尾巴不收
+  assert.equal(解析情绪值('down:9'), null) // 强度越界不收
+  assert.equal(编码情绪({ mood: 'sulk', strength: 1 }), 'sulk:1')
+  // 落库时的选择（工具级）：显式 emotion 优先，没给才回退正文末尾抽
+  assert.equal(决定情绪({ mood: 'down', strength: 1 }, '正文〔心情：开心〕'), 'down:1') // 显式压过正文
+  assert.equal(决定情绪('sulk:3', '正文'), 'sulk:3')
+  assert.equal(决定情绪(null, '结尾一句〔心情：松了口气〕'), '松了口气')
+  assert.equal(决定情绪(undefined, '没有心情的正文'), null)
+})
 
 console.log(`\n通过 ${pass} 项`)

@@ -17,6 +17,7 @@
 
 - **七层记忆**：`soul`（AI 自身）/ `user`（用户信息与偏好）/ `project`（项目信息，含 `subcategory`）/ `fact`（原子事实）/ `lesson`（教训与纠正）/ `topic`（进行中的话题，带目标句）/ `rules`（设计原则与行为准则）。每层一张 SQLite 表，UUID 带时间前缀，id 顺序即创建顺序。
 - **记忆演化（1.1.0）**：每条记忆可带 `valid_from` / `valid_until`（有效期——过期后不注入、不参与检索，行和改动史都留着）、`superseded_by`（被哪条接管，旧条留着指向新条）、`evidence`（支持或推翻这条的原文，一行一条最多 5 行）。状态从 3 种扩到 7 种：`active` / `stale` / `archived` 之外加了 `candidate`（没实锤）/ `contested`（有争议）/ `superseded`（被接管）/ `rejected`（本身错了）；候选池只收 `active` + `candidate` + `contested`，后两个能搜到但不被当真。跟 `due_at` 不是一回事：`due_at` 是「这件事什么时候到期」，`valid_until` 是「这条记忆什么时候不再是事实」。老库打开时自动 `ALTER TABLE` 补列，不迁移数据。
+- **情绪记忆（1.2.0）**：一条记忆能带着「写它时是什么心情」走。`memory_remember` / `memory_update` 支持可选参数 `emotion: {mood, strength}`（`strength` 取 1–3），落库存独立一列，**不进关键词、不参与 BM25 打分**；检索时同向的条目排前面，同向里按强度越贴越前。不给就走回退：从正文末尾的「〔心情：…〕」抽，强度算未知，排在已知的后面。
 - **首轮注入（长期记忆块）**：第一条用户消息前注入 soul / user / 设计原则 / 记忆导引。记忆作为独立 plugin snapshot 消息放在真实 user 消息之前，**不改写用户 prompt**；**首轮不跑关键词命中**（命中从第二轮起）。
 - **每消息关键词命中**：从第二条用户消息起，每条真实用户消息检索 fact/lesson/rules/topic（全局 + 当前 project 锚定），top-2 命中注入。命中基于**条目关键词**而非全文。
 - **当前 project 锚定**：带 project 参数即锚定该会话的当前项目；未锚定时命中只搜全局（用户闲聊不误伤）。

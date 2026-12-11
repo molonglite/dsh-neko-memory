@@ -3,8 +3,8 @@
 
 ### memory_remember
 
-- memory_remember.description: 把一条值得跨会话记住的信息写入当前工作区记忆库（SQLite、按 level 分表）。content/project/keywords（8-13 个）/importance 必填，缺失报错。level：soul=AI 自身；user=用户基本信息与偏好；project=项目（子类 overview/structure/decisions/quotes/ops/todo）；rules=设计原则与行为准则（全局填"全局"且 importance≥2 会全量注入首轮）；fact=原子事实（≤60 字）；lesson=经验教训（被纠正的一定记这里）；topic=话题（建议填 goal）。铁律：项目设计思路/决策理由要保留用户原话措辞，不转述。与已有条目高度重复会自动合并，成功后返回确认，无需重复调用。
-- memory_remember.param.content: 要记住的内容，一条一件事，信息多就拆。fact/lesson ≤60 字，topic ≤300 字。三条硬要求：①原话优先——关键句尽量逐字保留（引号里那句必须能在最近对话逐字找到，否则写「大意是」）；②金额、汇率、天数、次数、型号、版本号、路径、约好的时间写具体数字；③结尾补 src: session-<id前8位>#m<编号>，翻不到不写不编；④心情可以写，但只写在正文末尾（形如「〔心情：松了口气〕」），不进 keywords/ask、不进检索索引；带心情的条目必须手写 keywords，别让自动提取把情绪词带进索引。情绪是过程不是形容词：写「现在回头看，那会儿该是松了口气」，别写「我当时松了口气」。
+- memory_remember.description: 把一条值得跨会话记住的信息写入当前工作区记忆库（SQLite、按 level 分表）。content/project/keywords（8-13 个）/importance 必填，缺失报错。level：soul=AI 自身；user=用户基本信息与偏好；project=项目（子类 overview/structure/decisions/quotes/ops/todo）；rules=设计原则与行为准则（全局填"全局"且 importance≥2 会全量注入首轮）；fact=原子事实（≤60 字）；lesson=经验教训（被纠正的一定记这里）；topic=话题（建议填 goal）。铁律：项目设计思路/决策理由要保留用户原话措辞，不转述。与已有条目高度重复会自动合并，成功后返回确认，无需重复调用。写下的新决定如果推翻了旧条，顺手用 memory_update 把旧条标 stale（或被新条 supersede），不然旧的会一直算「长期有效」、被关联带出来当还作数。
+- memory_remember.param.content: 要记住的内容，一条一件事，信息多就拆。fact/lesson ≤60 字，topic ≤300 字。三条硬要求：①原话优先——关键句尽量逐字保留（引号里那句必须能在最近对话逐字找到，否则写「大意是」）；②金额、汇率、天数、次数、型号、版本号、路径、约好的时间写具体数字；③结尾补 src: session-<id前8位>#m<编号>，翻不到不写不编；④心情不进 keywords/ask、也不改 BM25 分数，但会单独存进情绪记忆：判断得出心情时优先用 emotion 参数给方向和深浅（{mood,strength}，比从正文猜准）；没给 emotion 才从正文末尾「〔心情：…〕」抽，旧写法照认。带心情的条目必须手写 keywords，别让自动提取把情绪词带进索引。情绪是过程不是形容词：写「现在回头看，那会儿该是松了口气」，别写「我当时松了口气」。
 - memory_remember.param.level: 记忆层级，默认 fact。
 - memory_remember.param.project: 必填。项目名（level=project 时必须具体）；全局信息填"全局"；多项目用英文逗号，如"dsh,femo"。
 - memory_remember.param.subcategory: project 子类：overview 目标概述/structure 项目结构/decisions 技术决策/quotes 用户原话/ops 部署与数据/todo 进行中。

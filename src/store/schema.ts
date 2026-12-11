@@ -151,6 +151,10 @@ export interface MemoryRow {
   superseded_by: string | null
   /** 证据：支持/推翻这条的原文或来源，一行一条。只存文本，不伪造结构化关系。 */
   evidence: string | null
+  /** 写这条时的心情（从正文末尾〔心情：…〕抽出来存一份索引）；null=没写心情。
+   *  不参与 BM25 打分，只在检索重排时跟当前心情对一下、对得上的往前挪；
+   *  dream 整理时带它的条目不动正文和 importance（2026-12-10 主人要的「别磨平有感觉的那些事」）。 */
+  emotion: string | null
 }
 
 export interface MemoryPatch {
@@ -170,6 +174,7 @@ export interface MemoryPatch {
   valid_until?: number | null
   superseded_by?: string | null
   evidence?: string | null
+  emotion?: string | null
 }
 
 /** 分类树路径归一：斜杠统一成 `/`、去掉首尾与重复斜杠、层级＞4 截断；空→null（未分类）。
@@ -204,6 +209,7 @@ export const COMMON_COLS = `
   valid_from INTEGER,
   valid_until INTEGER,
   superseded_by TEXT,
+  emotion TEXT,
   evidence TEXT
 `
 
