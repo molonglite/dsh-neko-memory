@@ -22,7 +22,7 @@ import { 搜块 } from '../src/chunks.js'
 import { 读日记摘要, 读最近一周 } from '../src/dream.js'
 import { zstdCompressSync } from 'node:zlib'
 import { scrubSecrets, scrubSummary } from '../src/scrub.js'
-import { 抽心情, 心情同向, 心情差, 解析情绪值, 编码情绪, 决定情绪 } from '../src/emotion.js'
+import { 抽心情, 心情同向, 心情差, 解析情绪值, 编码情绪, 决定情绪, 情绪文字 } from '../src/emotion.js'
 import { 抽到期日 } from '../src/timeparse.js'
 import { runBackups, workspaceSlug, 验快照 } from '../src/backup.js'
 import { sweepHomeLogs } from '../src/index.js'
@@ -895,6 +895,18 @@ ok('心情：方向×强度，程度不失真', () => {
   assert.equal(决定情绪('sulk:3', '正文'), 'sulk:3')
   assert.equal(决定情绪(null, '结尾一句〔心情：松了口气〕'), '松了口气')
   assert.equal(决定情绪(undefined, '没有心情的正文'), null)
+})
+
+ok('心情文字：注入与 read 显示的那一行', () => {
+  assert.equal(情绪文字('focused:2'), '专注（比较）')
+  assert.equal(情绪文字('down:1'), '低落（有点）')
+  assert.equal(情绪文字('sulk:3'), '生闷气（特别）')
+  assert.equal(情绪文字('松了口气'), '松了口气') // 旧自由文本原样
+  const 长 = 情绪文字('一二三四五六七八九十一二三')
+  assert.ok(长 !== null && 长.endsWith('…')) // 超过 12 字截断，别占满注入行
+  assert.equal(长, '一二三四五六七八九十一二…')
+  assert.equal(情绪文字(null), null)
+  assert.equal(情绪文字(''), null)
 })
 
 console.log(`\n通过 ${pass} 项`)

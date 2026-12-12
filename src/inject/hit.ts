@@ -9,6 +9,7 @@ import { 主库行 } from '../store/primary.js'
 import { fillTemplate, keyedValue } from '../prompt-loader.js'
 import { 抽行, 找会话文件, 找最近的会话, 检索原文, 渲染原文, 解会话日志 } from '../recall.js'
 import { 搜块 } from '../chunks.js'
+import { 情绪文字 } from '../emotion.js'
 // 检索链路上的门槛/权重全部集中在 tuning.ts，改数只改那一处（2026-11-23 收拢）。
 import {
   日常门槛,
@@ -133,7 +134,7 @@ export function hitQuery(
   userText: string,
   o: InjectOptions,
   dir: string,
-): Array<{ id: string; level: string; content: string; updated_at: number | null; score?: number }> {
+): Array<{ id: string; level: string; content: string; updated_at: number | null; emotion?: string | null; score?: number }> {
   const t0 = Date.now()
   const seenState = readSeenFile(workspace, sessionId, dir)
   const currentProject = seenState.currentProject
@@ -268,6 +269,7 @@ export function hitQuery(
         content: row?.content ?? h.content,
         project: row?.project ?? null,
         updated_at: row?.updated_at ?? null,
+        emotion: row?.emotion ?? null,
         score: h.score,
       }
     })
@@ -386,7 +388,9 @@ export function buildHitInjection(
     const time = h.updated_at
       ? ` ${new Date(h.updated_at).toISOString().slice(0, 16).replace('T', ' ')} [${relativeTime(h.updated_at)}]`
       : ''
-    lines.push(`[${proj} : ${h.level}] [${h.id}]${time}`)
+    // 当时心情（2026-12-12 主人：注入里也要带上）：只做展示，不参与命中与打分。
+    const 情 = 情绪文字(h.emotion ?? null)
+    lines.push(`[${proj} : ${h.level}] [${h.id}]${time}${情 ? ` 〔当时：${情}〕` : ''}`)
     lines.push(摘要)
     lines.push('')
   }

@@ -17,6 +17,7 @@ import { 核对引号 } from '../quotes.js'
 import { 抽到期日 } from '../timeparse.js'
 import { 搜块 } from '../chunks.js'
 import { T, L, refuseOrThrow, describeArg, normalizeKeywords, coerceNumber, coerceBoolean, filterSearchable, workspaceOf, sessionIdOf, extractKeywords, similarity, DEDUP_THRESHOLD } from './shared.js'
+import { 情绪文字 } from '../emotion.js'
 
 export function readTool(dir: string): ToolDefinition {
   return {
@@ -49,6 +50,7 @@ export function readTool(dir: string): ToolDefinition {
           ask: { type: 'string' },
           goal: { type: 'string' },
           corrected: { type: 'boolean' },
+          emotion: { type: 'string', description: '当时的心情（方向+强度，如 focused:2）' },
           valid_from: { type: 'number' },
           valid_until: { type: 'number' },
           superseded_by: { type: 'string' },
@@ -70,7 +72,7 @@ export function readTool(dir: string): ToolDefinition {
         },
       },
       render: (_args, value) => {
-        const v = value as { found?: boolean; level?: unknown; title?: unknown; content?: unknown; status?: unknown; project?: unknown; goal?: unknown; path?: unknown; ask?: unknown }
+        const v = value as { found?: boolean; level?: unknown; title?: unknown; content?: unknown; status?: unknown; project?: unknown; goal?: unknown; path?: unknown; ask?: unknown; emotion?: unknown }
         const hint = '如果你确实需要更多细节，可以直接去聊天记录里搜索相关关键词。'
         if (typeof v.message === 'string' && v.message) return [{ type: 'text' as const, text: v.message }]
         if (!v.found) return [{ type: 'text' as const, text: `未找到该记忆。${hint}` }]
@@ -96,6 +98,9 @@ export function readTool(dir: string): ToolDefinition {
         }
         if (typeof v.superseded_by === 'string' && v.superseded_by) parts.push(`被接管：${v.superseded_by.slice(0, 8)}（这条已被它取代）`)
         if (typeof v.evidence === 'string' && v.evidence) parts.push(`证据：${v.evidence.replace(/\n/g, ' / ')}`)
+        // 当时心情（2026-12-12）：只在渲染层露出来，不进关键词、不进分数。
+        const 情 = 情绪文字(typeof v.emotion === 'string' ? v.emotion : null)
+        if (情) parts.push(`当时心情：${情}`)
         parts.push(String(v.content ?? ''))
         if (Array.isArray(v.edits) && v.edits.length > 0) {
           const lines = v.edits.slice(0, 5).map((e) => {
@@ -149,6 +154,7 @@ export function readTool(dir: string): ToolDefinition {
         ask: row.ask ?? '',
         goal: row.goal ?? '',
         corrected: row.corrected === 1,
+        ...(row.emotion == null ? {} : { emotion: row.emotion }),
         ...(row.valid_from == null ? {} : { valid_from: row.valid_from }),
         ...(row.valid_until == null ? {} : { valid_until: row.valid_until }),
         ...(row.superseded_by == null ? {} : { superseded_by: row.superseded_by }),

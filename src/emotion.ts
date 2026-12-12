@@ -122,3 +122,29 @@ export function 心情差(条目: string | null | undefined, 当前: 情绪 | nu
 export function 心情同向(条目: string | null | undefined, 当前: 情绪 | null): boolean {
   return 心情差(条目, 当前) !== null
 }
+
+// ── 显示（2026-12-12 主人：「记忆检索得带上当时心情，把心情也当作注入进去的内容」） ──
+// 只在渲染层用：注入块和 memory_read 各调一次。不进关键词、不进分数。
+
+const 中文名: Record<情绪键, string> = {
+  calm: '平静',
+  happy: '开心',
+  curious: '好奇',
+  focused: '专注',
+  tired: '累',
+  annoyed: '烦',
+  down: '低落',
+  lonely: '想人',
+  soft: '心软',
+  sulk: '生闷气',
+}
+const 程度名 = ['有点', '比较', '特别']
+
+/** 把存着的情绪渲染成人话：`focused:2` → 「专注（比较）」。
+ *  旧条目的自由句子认不出方向就原样返回（截 12 字，别让一句感慨占满注入行）；空返回 null。 */
+export function 情绪文字(存: string | null | undefined): string | null {
+  if (!存) return null
+  const e = 解析情绪值(存)
+  if (!e) return 存.length > 12 ? `${存.slice(0, 12)}…` : 存
+  return `${中文名[e.mood]}（${程度名[e.strength - 1]}）`
+}
