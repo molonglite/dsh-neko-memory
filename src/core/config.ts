@@ -123,6 +123,11 @@ export const config = z.object({
    *  不敏感）。命中的工作区完全停用记忆（读/整理/写全拒，含手动 /dream）——一次性
    *  任务的工作区不污染记忆库。 */
   disabledWorkspaces: z.array(z.string()).default([]),
+  /** 当前心情从哪个文件读（可选，2026-12-12）：空 = `%DSH_HOME%/mood-core/state.json`。
+   *  换了别的心情插件就填它的状态文件绝对路径，两种形状都认：
+   *  ① `{mood:'down',strength:2}`（缺 strength 按 2）② mood-core 的 `{当前,分数}`。
+   *  读不到只少了「同向优先」这层排序，检索照常跑。注册期消费，改动需重载。 */
+  moodStateFile: z.string().default(''),
   /** 记忆库自动备份（默认开）：① 每次 dream 收尾把 memory.db 快照轮转到 memory.db.bak
    *  （VACUUM INTO 一致性备份，mtime 判增量）；② 每 6 小时检查一次日期轮转备份
    *  （`<记忆家目录>/backups/<工作区>/mem-YYYYMMDD.db`，每天一份只留 3 份）。

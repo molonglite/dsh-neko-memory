@@ -93,6 +93,7 @@ dsh plugin --profile web add github:coutogilson/dsh-meow-memory
 
 - **日记的位置可配**：dream 的 topic 轮会读 `%DSH_HOME%/fish-diary/entries.json`（日记插件的默认位置）。日记放在别处，填 `dream.diaryFile` 指过去即可；留空且文件不存在就跳过，不报错。
 - **星图的库位置可配**：它默认从本插件的窗口索引里找最近在写的库；要指到别的库，给它配 `dbPath`（绝对路径）或 `workspace`。
+- **心情的来源可配（1.2.1）**：检索端的「同向优先」默认读 `%DSH_HOME%/mood-core/state.json`。换了别的心情插件，填 `moodStateFile`（设置页或 `settings.yaml`，绝对路径）指过去即可。文件两种形状都认：① `{"mood":"down","strength":2}`（`strength` 可省，按 2）；② mood-core 自己的 `{"当前":"down","分数":{"down":35}}`（分数 0–40，<14 淡、<27 中、其余浓）。**不配也不会坏**：读不到只是少了这一层排序，检索照常跑——但它是静默退化，别以为记忆坏了。
 
 ## 🔌 兼容性
 

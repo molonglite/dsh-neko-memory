@@ -82,6 +82,7 @@ import { noteApply, applyCount, evtCount, perfBoot, lastPerfLog, perf, perfEvent
 import { homeDirPresetsDefault, config, SETTINGS_NS, TIME_OF_DAY_RE, validateConfigUserLayer, readConfigRoot, mergeConfigLayer, ResolvedConfig, resolveConfig, LIVE_CONFIG_KEYS, LIVE_DREAM_KEYS, normalizeWorkspacePath, workspaceDisabledMatch, liveConfigReader, applyLiveConfig } from './core/config.js'
 import { SessionHeaderLike, workspaceOfAgent, sessionIdOfAgent, sessionEventsOf, wasDreamTurn, isMemoryTaskTurn, lastTurnEndReason } from './core/session.js'
 import { writeJson, readJsonBody, resolveWorkspaceForSession } from './core/http.js'
+import { setMoodStateFile } from './emotion.js'
 import { windowIndex, loadWindowIndex, persistWindowIndex } from './core/window-index.js'
 export { MemorySourceMeta, META_SECTION_NAME, encodeMetaSection, createMemorySnapshotMessage, createMemoryNoticeMessage, getMemoryGuide } from './core/messages.js'
 export { applyCount, evtCount, perfBoot, lastPerfLog, perf, perfEvent, LOG_RETENTION_MS, PERF_LOG_ROTATE_BYTES, HOME_LOGS, ROTATE_LOGS, sweepHomeLogs } from './core/logs.js'
@@ -622,6 +623,8 @@ async function applyInner(ctx: Context, config: unknown): Promise<void> {
   ctx.logger.info(`neko-memory: config resolved (sourceReady=${settingsGet !== undefined}, enabled=${resolved.enabled}, dream.enabled=${resolved.dream?.enabled ?? 'default'}, promptLang=${resolved.promptLang ?? 'zh'}, projectDir=${resolved.projectDir ?? '.neko-memory'})`)
   // 日记文件（可选，2026-11-25）：dream 的 topic 轮要读它；空 = 用 dsh-fish-diary 默认位置。
   setDiaryFile((resolved.dream as { diaryFile?: string } | undefined)?.diaryFile)
+  // 当前心情文件（可选，2026-12-12）：空 = mood-core 的 state.json；换了别的心情插件配这个。
+  setMoodStateFile((resolved as { moodStateFile?: string }).moodStateFile)
   if (!resolved.enabled) {
     ctx.logger.info('neko-memory: disabled by config')
     return

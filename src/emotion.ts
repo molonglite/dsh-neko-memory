@@ -61,12 +61,25 @@ export function 决定情绪(显式: unknown, content: string): string | null {
   return 给 ? 编码情绪(给) : 抽心情(content)
 }
 
-/** mood-core 的当前情绪：读它的 state.json，方向和强度都还原（读不到返回 null，检索照常）。 */
+/** 当前心情从哪个文件读（空 = mood-core 的 state.json）。换了别的心情插件就配这个，见 README。 */
+let 心情文件路径 = ''
+
+/** 由 host 启动时调用，把 config.moodStateFile 塞进来。 */
+export function setMoodStateFile(p: string | null | undefined): void {
+  心情文件路径 = typeof p === 'string' ? p.trim() : ''
+}
+
+/** 当前情绪：读心情文件，方向和强度都还原（读不到返回 null，检索照常）。
+ *  两种形状都认：① 结构化 `{mood:'down',strength:2}`（别的插件按这个写最省事，缺强度按 2）；
+ *  ② mood-core 自己的 `{当前, 分数}`。 */
 export function 当前情绪(): 情绪 | null {
   try {
     const home = process.env.DSH_HOME || join(homedir(), '.dsh')
-    const raw = readFileSync(join(home, 'mood-core', 'state.json'), 'utf8')
-    const s = JSON.parse(raw) as { 当前?: unknown; 分数?: Record<string, unknown> }
+    const 文件 = 心情文件路径 || join(home, 'mood-core', 'state.json')
+    const raw = readFileSync(文件, 'utf8')
+    const s = JSON.parse(raw) as { mood?: unknown; emotion?: unknown; 当前?: unknown; 分数?: Record<string, unknown> }
+    const 显式 = 解析情绪值(s) ?? 解析情绪值(s.emotion)
+    if (显式) return 显式
     const mood = typeof s.当前 === 'string' ? s.当前 : ''
     if (!方向集.has(mood)) return null
     const score = typeof s.分数?.[mood] === 'number' ? (s.分数[mood] as number) : 20

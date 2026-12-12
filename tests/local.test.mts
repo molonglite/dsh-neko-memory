@@ -22,7 +22,7 @@ import { 搜块 } from '../src/chunks.js'
 import { 读日记摘要, 读最近一周 } from '../src/dream.js'
 import { zstdCompressSync } from 'node:zlib'
 import { scrubSecrets, scrubSummary } from '../src/scrub.js'
-import { 抽心情, 心情同向, 心情差, 解析情绪值, 编码情绪, 决定情绪, 情绪文字 } from '../src/emotion.js'
+import { 抽心情, 心情同向, 心情差, 解析情绪值, 编码情绪, 决定情绪, 情绪文字, 当前情绪, setMoodStateFile } from '../src/emotion.js'
 import { 抽到期日 } from '../src/timeparse.js'
 import { runBackups, workspaceSlug, 验快照 } from '../src/backup.js'
 import { sweepHomeLogs } from '../src/index.js'
@@ -873,6 +873,21 @@ ok('心情同向：不误判否定与普通词', () => {
   assert.equal(心情同向(null, 此刻('happy')), false)
   assert.equal(心情同向('开心', null), false)
   assert.equal(心情同向('开心', 此刻('unknown-tag')), false)
+})
+
+ok('心情：来源文件可配，缺强度按 2', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'neko-mood-'))
+  const file = join(dir, 'state.json')
+  writeFileSync(file, JSON.stringify({ mood: 'tired', strength: 3 }))
+  setMoodStateFile(file)
+  assert.deepEqual(当前情绪(), { mood: 'tired', strength: 3 }) // 别家插件按结构化写
+  writeFileSync(file, JSON.stringify({ mood: 'sulk' }))
+  assert.deepEqual(当前情绪(), { mood: 'sulk', strength: 2 }) // 只给方向
+  writeFileSync(file, JSON.stringify({ 当前: 'happy', 分数: { happy: 35 } }))
+  assert.deepEqual(当前情绪(), { mood: 'happy', strength: 3 }) // mood-core 的形状
+  setMoodStateFile(join(dir, 'nope.json'))
+  assert.equal(当前情绪(), null) // 读不到就当没有，不抛
+  setMoodStateFile('')
 })
 
 ok('心情：方向×强度，程度不失真', () => {

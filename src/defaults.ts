@@ -47,6 +47,10 @@ export const CONFIG_DEFAULTS = {
   /** 工作区停用名单（#28）：列出的工作区（cwd 归一匹配）完全停用记忆——读/整理/写
    *  全部拒绝（含手动 /dream）。用于一次性任务的工作区，避免污染记忆库。 */
   disabledWorkspaces: [],
+  /** 当前心情从哪个文件读（空 = mood-core 的 state.json）：换了别的心情插件就配这里，
+   *  写成 `{mood,strength}` 或 mood-core 的 `{当前,分数}` 都认。读不到只少了「同向优先」，
+   *  检索照常跑（静默退化，README 有说明）。 */
+  moodStateFile: '',
 }
 
 /** 字段形状（settings-page 的 FieldSpec 子集：sub 缺省=顶层标量，给定=dream/delegate 子键）。 */
