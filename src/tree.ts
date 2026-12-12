@@ -13,14 +13,26 @@ import type { Level, MemoryDb, MemoryRow } from './db.js'
 /** 主人定的七个熟枝（见 system prompt 的 path 准则）；新开顶层不算错，只是要提醒一声。 */
 export const 熟顶层 = ['自我', '技术', '聊天', '视频', '音乐', '小镇', '人物画像', '自己应该改的'] as const
 
-/** 枝和层明显不对的组合：枝本身说明这条不是这个层的东西。 */
-const 层枝冲突: Array<{ 枝前缀: string; 不该是: Level[]; 说法: string }> = [
+/** 枝和层明显不对的组合：枝本身说明这条不是这个层的东西。
+ *  `例外` 是「虽然整枝不该有这一层，但这个子枝可以」——
+ *  `自我/技术/` 是我自己给自己留的口袋（我的插件、我的身体排障），
+ *  那里放 fact/lesson 是故意的，不当分类错报（主人拍板 2026-12-12）。 */
+const 层枝冲突: Array<{ 枝前缀: string; 不该是: Level[]; 说法: string; 例外?: string[] }> = [
   { 枝前缀: '聊天/', 不该是: ['soul', 'rules', 'project'], 说法: '聊天记录不该挂到自我/准则/项目层' },
   { 枝前缀: '视频/', 不该是: ['soul', 'user', 'rules', 'lesson'], 说法: '视频是对内容/结论的记录，不是准则或教训' },
   { 枝前缀: '音乐/', 不该是: ['soul', 'rules', 'lesson'], 说法: '音乐不该挂在准则/教训层' },
   { 枝前缀: '技术/', 不该是: ['user', 'soul'], 说法: '技术细节属于事实/项目，不该进 user/soul' },
-  { 枝前缀: '自我/', 不该是: ['project', 'topic', 'fact'], 说法: '关于我自己的东西该进 soul/user，不是项目或话题' },
+  {
+    枝前缀: '自我/',
+    不该是: ['project', 'topic', 'fact'],
+    说法: '关于我自己的东西该进 soul/user，不是项目或话题',
+    例外: ['自我/技术', '自我/本机', '自我/插件'],
+  },
 ]
+
+/** 天生就是「一层扁的」枝：这里放 fact/lesson 不算「枝太浅」。
+ *  `自己应该改的` 全是教训短句，按事件再分一层反而更难找。 */
+const 不细分枝 = ['自己应该改的']
 
 export interface TreeLeaf {
   path: string
@@ -161,13 +173,16 @@ export function auditMemories(db: MemoryDb, maxIssues = 40): AuditReport {
       // 新顶层：可能是主人刚开的新枝，单条不报。
       continue
     }
+    const p = r.path
     for (const rule of 层枝冲突) {
-      if (r.path.startsWith(rule.枝前缀) && rule.不该是.includes(r.level)) {
+      // 例外按「这一枝自己 + 它的子枝」判（path 不带尾斜杠，不能用 startsWith('x/')）
+      if (rule.例外?.some((x) => p === x || p.startsWith(x + '/'))) continue
+      if (p.startsWith(rule.枝前缀) && rule.不该是.includes(r.level)) {
         issues.push({ kind: '分类可疑', id: r.id, level: r.level, path: r.path, note: rule.说法, excerpt })
         break
       }
     }
-    if (r.path.split('/').length === 1 && (r.level === 'fact' || r.level === 'lesson')) {
+    if (r.path.split('/').length === 1 && !(不细分枝 as readonly string[]).includes(r.path) && (r.level === 'fact' || r.level === 'lesson')) {
       issues.push({ kind: '枝太浅', id: r.id, level: r.level, path: r.path, note: '只挂了顶层，没细分到事件/人物', excerpt })
     }
     // 关键词偏少：只在明显不够时提醒（<6）——8-13 是写作目标，但老条目 6-7 个
