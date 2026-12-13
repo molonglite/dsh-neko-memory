@@ -1,5 +1,15 @@
 # 变更记录
 
+## 1.2.5 — 2026-12-13
+
+### `backup.enabled` 默认值说岔了
+
+schema 和 `resolveConfig` 都按「默认开」走（库在工作区里，误删恢复不了，默认保护），但 `CONFIG_DEFAULTS` 写的是 `false`，四份文档跟着写 `false`，提示词又说「可以在设置页开启」——设置页显示和实际行为对不上。
+
+统一成默认开：`src/defaults.ts`、`docs/配置参考.md`、`docs/configuration-reference.md`、`docs/常见问题.md`、`docs/troubleshooting.md`、`first-create-notice.md`（zh/en/pt-br）一起改。
+
+顺带补文档：`docs/工具参考.md` 从七个工具补到实际十三个，`docs/本地增强.md` 加「1.x 系列」一节。
+
 ## 1.2.4 — 2026-12-12
 
 ### 分类体检不再天天误报
