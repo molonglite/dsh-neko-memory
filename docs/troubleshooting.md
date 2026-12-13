@@ -133,7 +133,7 @@ A switch = same-volume move / cross-volume copy; **the old directory is never de
 
 ### How do I back it up?
 
-Set `backup.enabled: true`: at the end of each dream, `memory.db` is snapshotted to `memory.db.bak` (`VACUUM INTO` consistent backup, mtime-based incrementality). **Consumed at registration; a change needs a reload.**
+Automatic backup is on by default (`backup.enabled: true`): at the end of each dream, `memory.db` is snapshotted to `memory.db.bak` (`VACUUM INTO` consistent backup, mtime-based incrementality). **Consumed at registration; a change needs a reload.**
 
 ### Will a legacy `PROJECT.md` be lost?
 

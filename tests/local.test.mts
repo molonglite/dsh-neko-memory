@@ -18,7 +18,6 @@ import { MemoryDb, getDb, closeAllDbs } from '../src/db.js'
 import { 主库行 } from '../src/store/primary.js'
 import { keywordHitScore, search, 抽实体, 衰减年龄, 遗忘权重 } from '../src/bm25.js'
 import { buildHitInjection, pushRecent, readLastSay, readLastSayAt, readRecent, setLastSay, 补本场原话 } from '../src/inject.js'
-import { 搜块 } from '../src/chunks.js'
 import { 读日记摘要, 读最近一周 } from '../src/dream.js'
 import { zstdCompressSync } from 'node:zlib'
 import { scrubSecrets, scrubSummary } from '../src/scrub.js'
@@ -31,7 +30,6 @@ import { 切段, 搜块 } from '../src/chunks.js'
 import { auditMemories, renderAudit } from '../src/tree.js'
 import { 抽引号, 谁说过, 核对引号 } from '../src/quotes.js'
 import { 解会话日志 } from '../src/recall.js'
-import { zstdCompressSync } from 'node:zlib'
 
 let pass = 0
 const ok = (name, fn) => {

@@ -89,7 +89,7 @@ Changing it migrates the old directory automatically (same-volume move / cross-v
 | Field | Type | Default | Notes |
 |---|---|---|---|
 | `autoMigrate` | bool | `true` | Migrate a legacy `PROJECT.md` when the db is first opened |
-| `backup.enabled` | bool | `false` | Automatic memory-db backup (#37): at the end of each dream, snapshot `memory.db` to `memory.db.bak` (`VACUUM INTO` consistent backup, mtime-based incrementality). **Consumed at registration; a change needs a reload** |
+| `backup.enabled` | bool | `true` | Automatic memory-db backup (#37): at the end of each dream, snapshot `memory.db` to `memory.db.bak` (`VACUUM INTO` consistent backup, mtime-based incrementality). **Consumed at registration; a change needs a reload** |
 
 ### dream
 
