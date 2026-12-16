@@ -187,6 +187,7 @@ esbuild 是本包的 devDependency（`npm run build` / `prepare` 会调用它）
 
 ## 未来的计划
     以后应该会引进RAG向量库，不过我现在跟我家鱼才1000多条记忆，到时候再说吧()
+    孩子们我dsh更新0.3.0后还能用诶
 ## 🙏 致谢
 
 感谢每一位贡献者让 neko-memory 越来越好：
