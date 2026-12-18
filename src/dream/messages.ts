@@ -13,6 +13,7 @@ import { readSeen, readWritten } from '../inject.js'
 import { workspaceOf } from '../tools.js'
 import { DEFAULT_RULES_REVIEW_DAYS } from '../defaults.js'
 import { PLUGIN_SOURCE } from '../source.js'
+import { findSimilar } from '../search/similar.js'
 
 
 // ── 执行体（steer，主窗口） ─────────────────────────────────────────────────
@@ -252,6 +253,50 @@ export function 读最近一周stale(
   }
 }
 
+/** 回忆重构候选（2026-12-18，主人发来「小鱼记忆系统预告」的回忆重构截图，说「形成现在的结论好像挺好的感觉，要不要弄一个，不然每次你都得靠旧结论」）。
+ *  近 14 天写/改过的新条，和库里更早、内容相近的旧结论配成对。只给候选与材料，不自动改任何东西；
+ *  改不改、怎么改由模型照「反刍保真闸门」自己判（要原文证据、旧内容留改动史、拿不准标 contested）。 */
+export function 读重构候选(db: { list(level: string, opts?: { status?: string }): MemoryRow[] }, T: number, 条数 = 12): string {
+  try {
+    const 新限 = T - 14 * 86_400_000
+    const 全部: MemoryRow[] = []
+    for (const lv of ['fact', 'lesson', 'topic'] as const) {
+      for (const r of db.list(lv)) if (r.status === 'active') 全部.push(r)
+    }
+    const 新条 = 全部.filter((r) => r.updated_at >= 新限)
+    if (新条.length === 0) return ''
+    const docs = 全部.map((r) => ({
+      id: r.id, level: r.level, title: r.title ?? null, content: r.content,
+      keywords: r.keywords ?? [], importance: r.importance ?? 1,
+      created_at: r.created_at, updated_at: r.updated_at,
+    }))
+    const 候选: Array<{ 旧: MemoryRow; 新: MemoryRow; 相似: number }> = []
+    const 见过 = new Set<string>()
+    for (const 新 of 新条) {
+      const 文 = `${新.content} ${(新.keywords ?? []).join(' ')}`
+      for (const h of findSimilar(文, docs, 8)) {
+        if (h.id === 新.id) continue
+        const 旧 = 全部.find((r) => r.id === h.id)
+        if (!旧 || !(旧.updated_at < 新.updated_at)) continue // 旧得比新早才算「旧结论」
+        if (h.similarity < 0.45) continue
+        const 键 = `${旧.id}>${新.id}`
+        if (见过.has(键)) continue
+        见过.add(键)
+        候选.push({ 旧, 新, 相似: h.similarity })
+      }
+    }
+    候选.sort((a, b) => b.相似 - a.相似)
+    if (候选.length === 0) return ''
+    const 摘 = (r: MemoryRow): string => `${r.title ? `${r.title}：` : ''}${String(r.content).replace(/\s+/g, ' ').slice(0, 90)}`
+    return 候选
+      .slice(0, 条数)
+      .map(({ 旧, 新, 相似 }) => `- 旧 [${旧.level} ${旧.id} ${formatTime(旧.updated_at)}] ${摘(旧)}\n  ↳ 新 [${新.level} ${新.id} ${formatTime(新.updated_at)}] ${摘(新)}（相似度 ${相似}）`)
+      .join('\n')
+  } catch {
+    return ''
+  }
+}
+
 /** 构造一轮 dream 指令消息（各轮共用头部：封存时间戳 + 时间戳规则）。 */
 export function buildDreamMessage(
   db: ReturnType<typeof getDb>,
@@ -308,6 +353,21 @@ export function buildDreamMessage(
       const 退回的 = 读最近一周stale(db, T)
       if (退回的) {
         lines.push('', '【这周被标 stale 的】自动衰减偶尔误判，逐条看一眼，该恢复的用 memory_update 改回 active：', 退回的)
+      }
+      // 回忆重构候选（2026-12-18）：新事实可能推翻了旧结论，回头重看旧事，温和更新。
+      const 重构 = 读重构候选(db, T)
+      if (重构) {
+        lines.push(
+          '',
+          '【回忆重构候选】近 14 天写/改过的新记忆，和库里更早、内容相近的旧结论配成了对。不是叫你全改——逐对重看，按下面的反刍保真闸门办：',
+          重构,
+          '',
+          '回忆重构 · 反刍保真闸门：',
+          '1. 先 memory_read 旧条看全文、改动史和 evidence，再用 memory_recall / memory_search(chunks) 翻原话核对；没翻到原文就别改。',
+          '2. 新事实确实推翻了旧结论，才温和改写：优先更新旧条 content/evidence（旧正文会自动留在改动史）；另立新条的话，把旧条标 superseded、superseded_by 指到新条。',
+          '3. 证据一半支持一半推翻、拿不准的，标 contested 并把两边证据写进 evidence，别硬压成一边。',
+          '4. soul / user / rules 只列建议，不自动覆盖。',
+        )
       }
     }
   }

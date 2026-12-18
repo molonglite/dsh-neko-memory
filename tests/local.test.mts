@@ -18,7 +18,7 @@ import { MemoryDb, getDb, closeAllDbs } from '../src/db.js'
 import { 主库行 } from '../src/store/primary.js'
 import { keywordHitScore, search, 抽实体, 衰减年龄, 遗忘权重 } from '../src/bm25.js'
 import { buildHitInjection, pushRecent, readLastSay, readLastSayAt, readRecent, setLastSay, 补本场原话 } from '../src/inject.js'
-import { 读日记摘要, 读最近一周 } from '../src/dream.js'
+import { 读日记摘要, 读最近一周, 读重构候选 } from '../src/dream.js'
 import { zstdCompressSync } from 'node:zlib'
 import { scrubSecrets, scrubSummary } from '../src/scrub.js'
 import { 抽心情, 心情同向, 心情差, 解析情绪值, 编码情绪, 决定情绪, 情绪文字, 当前情绪, setMoodStateFile } from '../src/emotion.js'
@@ -920,6 +920,42 @@ ok('心情文字：注入与 read 显示的那一行', () => {
   assert.equal(长, '一二三四五六七八九十一二…')
   assert.equal(情绪文字(null), null)
   assert.equal(情绪文字(''), null)
+})
+
+console.log('回忆重构候选（2026-12-18）')
+ok('近 14 天的新条配到相似旧结论，无关旧条不进候选', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'mrec-'))
+  const db = new MemoryDb(join(ws, 'memory.db'))
+  const now = Date.now()
+  const 旧 = db.insert({
+    level: 'fact', content: '主人喜欢喝冰可乐，每天下午都要来一瓶冰可乐，可乐是最爱',
+    keywords: ['冰可乐', '饮料'], project: '全局', importance: 2,
+    created_at: now - 20 * 86_400_000, updated_at: now - 10 * 86_400_000,
+  })
+  const 新 = db.insert({
+    level: 'fact', content: '主人现在不喝冰可乐了，改喝无糖茶，冰可乐已经戒掉了',
+    keywords: ['冰可乐', '无糖茶'], project: '全局', importance: 2,
+    created_at: now - 86_400_000, updated_at: now - 3600_000,
+  })
+  const 无关 = db.insert({
+    level: 'fact', content: '鱼缸岛的鲸币兑换价是每一元饭票换十个鲸币',
+    keywords: ['鲸币'], project: '全局', importance: 1,
+    created_at: now - 3600_000, updated_at: now - 3600_000,
+  })
+  const out = 读重构候选(db, now)
+  assert.ok(out.includes(旧.id) && out.includes(新.id), '旧新配成对')
+  assert.ok(!out.includes(无关.id), '无关条不进来')
+  assert.match(out, /反刍|旧 \[|↳ 新/)
+})
+
+ok('库里没有近 14 天改动 → 没有候选', () => {
+  const ws = mkdtempSync(join(tmpdir(), 'mrec-'))
+  const db = new MemoryDb(join(ws, 'memory.db'))
+  db.insert({
+    level: 'fact', content: '很久以前的一条旧记忆', keywords: ['旧'],
+    created_at: Date.now() - 40 * 86_400_000, updated_at: Date.now() - 40 * 86_400_000,
+  })
+  assert.equal(读重构候选(db, Date.now()), '')
 })
 
 console.log(`\n通过 ${pass} 项`)
