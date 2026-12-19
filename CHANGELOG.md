@@ -14,7 +14,7 @@
 主人：「不是所有记忆都会因为时间的久远而只记得大概」「一旦被想起了就加强一次，清晰度下降越慢」。
 
 - `src/search/score.ts` 新增 `记忆清晰度()` / `清晰度文字()`：只对 `topic` 计算（fact/lesson/rules/user/soul/project 返回 null，事实和准则不淡）。
-- 基础半衰期 30 天（从 `updated_at` 与 `last_accessed_at` 较近者算起）；每被想起一次（`hit_count`，封顶计 8 次）半衰期 × 1.375；`bumpHit` 会刷新 `last_accessed_at` = 想起即再巩固。
+- 基础半衰期 90 天（从 `updated_at` 与 `last_accessed_at` 较近者算起；主人：30 天太短，延到 90）；每被想起一次（`hit_count`，封顶计 8 次）半衰期 × 1.375（最长 360 天）；`bumpHit` 会刷新 `last_accessed_at` = 想起即再巩固。
 - `memory_read` 渲染多一行 `清晰度：清晰 / 有点模糊 / 只剩大概（百分比）`；原文不丢，淡了还能靠 `memory_recall` / `memory_search(chunks)` 翻原话，对错由回忆重构闸门校准。
 
 ### 测试

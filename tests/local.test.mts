@@ -927,8 +927,8 @@ ok('只有经历型 topic 会淡，事实型不参与（返回 null）', () => {
   const now = Date.now()
   assert.equal(记忆清晰度({ level: 'fact', updated_at: now - 100 * 86_400_000 }, now), null)
   assert.equal(记忆清晰度({ level: 'rules', updated_at: now }, now), null)
-  const c = 记忆清晰度({ level: 'topic', updated_at: now - 30 * 86_400_000 }, now)
-  assert.ok(c !== null && Math.abs(c - 0.5) < 0.01, '基础半衰期 30 天')
+  const c = 记忆清晰度({ level: 'topic', updated_at: now - 90 * 86_400_000 }, now)
+  assert.ok(c !== null && Math.abs(c - 0.5) < 0.01, '基础半衰期 90 天')
 })
 
 ok('被想起越多次，掉得越慢；想起会刷新时刻', () => {
@@ -948,8 +948,8 @@ ok('被想起越多次，掉得越慢；想起会刷新时刻', () => {
 ok('清晰度文字：三档', () => {
   const now = Date.now()
   assert.match(清晰度文字({ level: 'topic', updated_at: now }, now)!, /^清晰/)
-  assert.match(清晰度文字({ level: 'topic', updated_at: now - 30 * 86_400_000 }, now)!, /有点模糊/)
-  assert.match(清晰度文字({ level: 'topic', updated_at: now - 90 * 86_400_000 }, now)!, /只剩大概/)
+  assert.match(清晰度文字({ level: 'topic', updated_at: now - 90 * 86_400_000 }, now)!, /有点模糊/)
+  assert.match(清晰度文字({ level: 'topic', updated_at: now - 270 * 86_400_000 }, now)!, /只剩大概/)
   assert.equal(清晰度文字({ level: 'fact', updated_at: now }, now), null)
 })
 
