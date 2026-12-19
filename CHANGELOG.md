@@ -1,5 +1,26 @@
 # 变更记录
 
+## 1.2.6 — 2026-12-19
+
+### 回忆重构候选（dream 的 topic 轮）
+
+主人看了「小鱼记忆系统预告」的回忆重构截图后拍板：「形成现在的结论好像挺好的感觉，要不要弄一个，不然每次你都得靠旧结论」。
+
+- `src/dream/messages.ts` 新增 `读重构候选(db, T)`：近 14 天写/改过的 active 新条（fact/lesson/topic）和库里更早、内容相近的旧结论配成对（`findSimilar` 相似度 ≥ 0.45，最多 12 对），附在 dream 的 topic 轮材料后面。
+- 附「反刍保真闸门」：先 `memory_read` 看全文/改动史再用 `memory_recall` 翻原话核对；没原文证据不动；确实推翻了才温和改写（旧正文自动留进改动史）；另立新条就把旧条标 `superseded`、`superseded_by` 指过去；证据一半一半标 `contested`；`soul`/`user`/`rules` 只列建议不自动覆盖。
+
+### 记忆清晰度（只给经历型 topic）
+
+主人：「不是所有记忆都会因为时间的久远而只记得大概」「一旦被想起了就加强一次，清晰度下降越慢」。
+
+- `src/search/score.ts` 新增 `记忆清晰度()` / `清晰度文字()`：只对 `topic` 计算（fact/lesson/rules/user/soul/project 返回 null，事实和准则不淡）。
+- 基础半衰期 30 天（从 `updated_at` 与 `last_accessed_at` 较近者算起）；每被想起一次（`hit_count`，封顶计 8 次）半衰期 × 1.375；`bumpHit` 会刷新 `last_accessed_at` = 想起即再巩固。
+- `memory_read` 渲染多一行 `清晰度：清晰 / 有点模糊 / 只剩大概（百分比）`；原文不丢，淡了还能靠 `memory_recall` / `memory_search(chunks)` 翻原话，对错由回忆重构闸门校准。
+
+### 测试
+
+`tests/local.test.mts` 新增回忆重构候选 2 项、记忆清晰度 3 项；共 70 项通过。
+
 ## 1.2.5 — 2026-12-13
 
 ### `backup.enabled` 默认值说岔了
