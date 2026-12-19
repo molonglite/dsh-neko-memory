@@ -41,6 +41,36 @@ export function 遗忘权重(年龄: number, importance = 1): number {
   return Math.pow(1 + days / (half / 3), -0.5)
 }
 
+/** 记忆清晰度（2026-12-19 主人：只有经历型记忆会淡，「一旦被想起了就加强一次，清晰度下降越慢」）。
+ *  0~1；只给经历型的 topic 用——fact/lesson/rules/user/soul/project 不参与（返回 null）。
+ *  - 距上次巩固（updated_at 与 last_accessed_at 取较近者）越久越糊，半衰期基础 30 天；
+ *  - 每被想起一次（hit_count+1：检索命中、注入后被引用；bumpHit 会同时刷新 last_accessed_at），
+ *    半衰期乘 1.375，封顶 8 次（约 120 天）——想起一次就巩固一次、以后掉得更慢；
+ *  - 算的是「现在还记得多清楚」，不改原文：细节淡了还能用 memory_recall / memory_search(chunks) 翻原话。
+ *  - 正确性靠回忆重构闸门校准：被想起只加清晰度/强度，不改内容对错。 */
+export function 记忆清晰度(
+  d: { level?: string; updated_at: number; last_accessed_at?: number | null; hit_count?: number },
+  now = Date.now(),
+): number | null {
+  if (d.level !== 'topic') return null
+  const 用 = Math.max(d.updated_at, d.last_accessed_at ?? 0)
+  const days = Math.max(0, (now - 用) / 86_400_000)
+  const hit = Math.min(8, Math.max(0, d.hit_count ?? 0))
+  const half = 30 * (1 + 0.375 * hit)
+  return Math.pow(0.5, days / half)
+}
+
+/** 清晰度的人话档位（给渲染层用）：清晰 / 有点模糊 / 只剩大概 */
+export function 清晰度文字(
+  d: { level?: string; updated_at: number; last_accessed_at?: number | null; hit_count?: number },
+  now = Date.now(),
+): string | null {
+  const c = 记忆清晰度(d, now)
+  if (c === null) return null
+  const 档 = c >= 0.7 ? '清晰' : c >= 0.4 ? '有点模糊' : '只剩大概'
+  return `${档}（${Math.round(c * 100)}%）`
+}
+
 export interface RankedHit {
   id: string
   level: string

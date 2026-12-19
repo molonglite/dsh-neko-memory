@@ -16,7 +16,7 @@ import {
 } from '../src/trust.js'
 import { MemoryDb, getDb, closeAllDbs } from '../src/db.js'
 import { 主库行 } from '../src/store/primary.js'
-import { keywordHitScore, search, 抽实体, 衰减年龄, 遗忘权重 } from '../src/bm25.js'
+import { keywordHitScore, search, 抽实体, 衰减年龄, 遗忘权重, 记忆清晰度, 清晰度文字 } from '../src/bm25.js'
 import { buildHitInjection, pushRecent, readLastSay, readLastSayAt, readRecent, setLastSay, 补本场原话 } from '../src/inject.js'
 import { 读日记摘要, 读最近一周, 读重构候选 } from '../src/dream.js'
 import { zstdCompressSync } from 'node:zlib'
@@ -920,6 +920,37 @@ ok('心情文字：注入与 read 显示的那一行', () => {
   assert.equal(长, '一二三四五六七八九十一二…')
   assert.equal(情绪文字(null), null)
   assert.equal(情绪文字(''), null)
+})
+
+console.log('记忆清晰度（2026-12-19）')
+ok('只有经历型 topic 会淡，事实型不参与（返回 null）', () => {
+  const now = Date.now()
+  assert.equal(记忆清晰度({ level: 'fact', updated_at: now - 100 * 86_400_000 }, now), null)
+  assert.equal(记忆清晰度({ level: 'rules', updated_at: now }, now), null)
+  const c = 记忆清晰度({ level: 'topic', updated_at: now - 30 * 86_400_000 }, now)
+  assert.ok(c !== null && Math.abs(c - 0.5) < 0.01, '基础半衰期 30 天')
+})
+
+ok('被想起越多次，掉得越慢；想起会刷新时刻', () => {
+  const now = Date.now()
+  const 久 = now - 60 * 86_400_000
+  const 没想起 = 记忆清晰度({ level: 'topic', updated_at: 久, hit_count: 0 }, now)!
+  const 想起4次 = 记忆清晰度({ level: 'topic', updated_at: 久, hit_count: 4 }, now)!
+  assert.ok(想起4次 > 没想起, 'hit 多 -> 清晰度高')
+  const 刚想起 = 记忆清晰度({ level: 'topic', updated_at: 久, last_accessed_at: now - 1000, hit_count: 5 }, now)!
+  assert.ok(刚想起 > 0.99, '刚被想起 = 再巩固，清晰度回到接近 1')
+  // 封顶 8 次，别让 hit 无限拉长
+  const 很多 = 记忆清晰度({ level: 'topic', updated_at: 久, hit_count: 100 }, now)!
+  const 封顶 = 记忆清晰度({ level: 'topic', updated_at: 久, hit_count: 8 }, now)!
+  assert.equal(很多, 封顶)
+})
+
+ok('清晰度文字：三档', () => {
+  const now = Date.now()
+  assert.match(清晰度文字({ level: 'topic', updated_at: now }, now)!, /^清晰/)
+  assert.match(清晰度文字({ level: 'topic', updated_at: now - 30 * 86_400_000 }, now)!, /有点模糊/)
+  assert.match(清晰度文字({ level: 'topic', updated_at: now - 90 * 86_400_000 }, now)!, /只剩大概/)
+  assert.equal(清晰度文字({ level: 'fact', updated_at: now }, now), null)
 })
 
 console.log('回忆重构候选（2026-12-18）')

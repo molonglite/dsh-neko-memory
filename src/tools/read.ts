@@ -3,7 +3,7 @@
 import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { isAbsolute, resolve } from 'node:path'
 import { statSync } from 'node:fs'
-import { findSimilar, looksLikeCorrection, search, tokenize, withLater, type RankedHit } from '../bm25.js'
+import { findSimilar, looksLikeCorrection, search, tokenize, withLater, 清晰度文字, type RankedHit } from '../bm25.js'
 import { getDb, getDreamWorkspace, globalProjectMarker, isGlobalProject, normalizePath, projectCovers, projectLabel, projectList, relativeTime, type Level, LEVELS, type MemoryPatch, type MemoryRow, type ProjectSubcategory, PROJECT_SUBCATEGORIES } from '../db.js'
 import { auditMemories, buildTree, renderAudit, renderTree } from '../tree.js'
 import { 找最近的会话, 抽行, 解会话日志, 检索原文, 渲染原文 } from '../recall.js'
@@ -51,6 +51,7 @@ export function readTool(dir: string): ToolDefinition {
           goal: { type: 'string' },
           corrected: { type: 'boolean' },
           emotion: { type: 'string', description: '当时的心情（方向+强度，如 focused:2）' },
+          clarity: { type: 'string', description: '记忆清晰度（只对经历型的 topic：清晰 / 有点模糊 / 只剩大概）' },
           valid_from: { type: 'number' },
           valid_until: { type: 'number' },
           superseded_by: { type: 'string' },
@@ -101,6 +102,8 @@ export function readTool(dir: string): ToolDefinition {
         // 当时心情（2026-12-12）：只在渲染层露出来，不进关键词、不进分数。
         const 情 = 情绪文字(typeof v.emotion === 'string' ? v.emotion : null)
         if (情) parts.push(`当时心情：${情}`)
+        // 清晰度（2026-12-19）：只给经历型 topic；淡了只是细节模糊，原文还能翻。
+        if (typeof v.clarity === 'string' && v.clarity) parts.push(`清晰度：${v.clarity}`)
         parts.push(String(v.content ?? ''))
         if (Array.isArray(v.edits) && v.edits.length > 0) {
           const lines = v.edits.slice(0, 5).map((e) => {
@@ -155,6 +158,7 @@ export function readTool(dir: string): ToolDefinition {
         goal: row.goal ?? '',
         corrected: row.corrected === 1,
         ...(row.emotion == null ? {} : { emotion: row.emotion }),
+        ...(() => { const c = 清晰度文字(row); return c === null ? {} : { clarity: c } })(),
         ...(row.valid_from == null ? {} : { valid_from: row.valid_from }),
         ...(row.valid_until == null ? {} : { valid_until: row.valid_until }),
         ...(row.superseded_by == null ? {} : { superseded_by: row.superseded_by }),
