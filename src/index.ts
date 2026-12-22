@@ -931,10 +931,12 @@ let lastPrune = 0
           if (文件) {
             const db = getDb(cwd, resolved.projectDir)
             入库日志(db, sid, 文件, db.lastChunkSeq(sid))
-            // 原话块会随会话一直长——6 小时清一次 45 天前的，别让它变成库里的最大表。
+            // 2026-12-22：原话是「证据出生证明」回填的唯一来源，自动清理会把还没钉上
+            // evidence 的老记忆变成永远无法核对的无根结论。库现在只有几 MB，先保留不清
+            // （3650 天 ≈ 不清理）；等写入/巩固时自动把原话摘进 evidence 再恢复短保留期。
             if (now - lastPrune > 6 * 3600_000) {
               lastPrune = now
-              db.pruneChunks(45)
+              db.pruneChunks(3650)
             }
           }
         } catch {
