@@ -13,6 +13,8 @@
 
 [![最新发布](https://img.shields.io/github/v/release/molonglite/dsh-neko-memory?label=%E6%9C%80%E6%96%B0%E5%8F%91%E5%B8%83&color=blue)](https://github.com/molonglite/dsh-neko-memory/releases/latest) ｜ 版本变更见 [CHANGELOG.md](CHANGELOG.md) ｜ 兼容 **dsh 0.1.5 ~ 0.2.2**
 
+## 警告
+    孩子们千万不要装这个插件现在，在准备弄新记忆框架的时候发现一堆bug，你们要用最好只拿我这插件新加的功能当参考，千万补药装啊
 ## ✨ 功能特性
 
 - **七层记忆**：`soul`（AI 自身）/ `user`（用户信息与偏好）/ `project`（项目信息，含 `subcategory`）/ `fact`（原子事实）/ `lesson`（教训与纠正）/ `topic`（进行中的话题，带目标句）/ `rules`（设计原则与行为准则）。每层一张 SQLite 表，UUID 带时间前缀，id 顺序即创建顺序。
@@ -188,7 +190,6 @@ esbuild 是本包的 devDependency（`npm run build` / `prepare` 会调用它）
 ## 未来的计划
     以后应该会引进RAG向量库，不过我现在跟我家鱼才1000多条记忆，到时候再说吧()
     孩子们我dsh更新0.3.0后还能用诶
-    孩子们千万不要装这个插件现在，在准备弄新记忆框架的时候发现一堆bug，你们要用最好只拿我这插件新加的功能当参考，千万补药装啊
 ## 🙏 致谢
 
 感谢每一位贡献者让 neko-memory 越来越好：
